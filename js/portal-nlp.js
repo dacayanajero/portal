@@ -8,9 +8,9 @@ const createPortalNlp = function makeNlp(){
   const has=(q,phrase)=>{const words=q.split(" "), terms=phrase.split(" ");return words.some((_,i)=>terms.every((t,j)=>{const w=words[i+j];return w===t||Boolean(w&&t.length>=5&&w.length>=4&&distance(w,t)<=1);}));};
   const any=(q,phrases)=>phrases.some(p=>has(q,p));
   const services=[
-    {name:"Grade Slip",route:"grade-slip",aliases:["grade slip","gradeslip","gradeslips","grade report","my grades","grades","grado"]},
+    {name:"Grade Slip",route:"grade-slip",aliases:["grade slip","gradeslip","gradeslips","grade report","my grades","grades","grado","marka"]},
     {name:"Registration Form",route:"registration-form",aliases:["registration form","regiform","regi form","reg form","registration slip","enrollment form"]},
-    {name:"ID Printing",route:"id-printing",aliases:["id printing","student id","school id","id card","lost id","id"]},
+    {name:"ID Printing",route:"id-printing",aliases:["id printing","student id","school id","id card","lost id","nawawala id","nawala id","id"]},
     {name:"Transcript of Records",route:"services",aliases:["transcript of records","transcript","tor"]},
     {name:"Certificate of Enrollment",route:"services",aliases:["certificate of enrollment","enrollment certificate","coe"]}
   ];
@@ -28,15 +28,15 @@ const createPortalNlp = function makeNlp(){
     if(any(q,["edit profile","update profile","my profile","change name","change my name","student number"]))return result("profile","profile","Open My Profile","Open My Profile to view or edit the fields available to your account. Official university records must be corrected through the appropriate office.");
     if(any(q,["announcement","announcements","enrollment schedule","when is enrollment","enrollment date","next term","pasukan"]))return result("announcements","announcements","View Announcements","Check published Announcements for university advisories. Confirm official enrollment dates with the registrar.");
     const appointment=any(q,["appointment","booking","schedule","iskedyul"]);
-    const change=any(q,["cancel","reschedule","modify","edit","change","kansela","palitan","move"]);
+    const change=any(q,["cancel","reschedule","modify","edit","change","kansela","palitan","ilipat","baguhin","move"]);
     if(change&&(appointment||service||any(q,["request","document","application"])))return requests("change_request","Open My Request and inspect the available actions for your request or appointment. If the action is unavailable, contact support. The assistant will not change or cancel a booking automatically.",service);
-    const timing=any(q,["how long","how many days","processing time","ilang araw","gaano katagal","when will","kailan makukuha"]);
-    const status=any(q,["status","track","progress","ready","released","approved","pending","nasaan","kumusta","handa na","nakuha","update on"]);
+    const timing=any(q,["how long","how many days","processing time","ilang araw","gaano katagal","when will","kailan makukuha","kailan makuha"]);
+    const status=any(q,["status","track","progress","ready","tapos na","pwede na kunin","released","approved","pending","nasaan","kumusta","handa na","nakuha","update on"]);
     const own=any(q,["my","ko","akin","aking","request","application","submitted","booked"]);
     if(timing&&!status)return requests("processing_time","Processing time depends on staff review. The portal does not promise a release date; check My Request for the recorded status.",service);
     if((status||(appointment&&own&&any(q,["when","kailan","what time","anong oras"])))&&(own||service||appointment))return requests(appointment?"appointment_status":"request_status","Open My Request to see the latest recorded status of your own "+(appointment?"appointments.":"document requests."),service);
     if(hits.length>1)return result("clarify","services","Explore services","I found more than one document in your question: "+hits.map(s=>s.name).join(", ")+". Which one do you need? Please ask about one service at a time.");
-    const official=any(q,["requirement","requirements","documents needed","need to bring","what documents do i need","fee","fees","how much","magkano","kailangan","dalhin","clearance"]);
+    const official=any(q,["requirement","requirements","mga kailangan","ano kailangan","documents needed","need to bring","what documents do i need","fee","fees","how much","magkano","kailangan","dalhin","clearance"]);
     if(service){
       const guidance=service.route==="services"?"Open Services and select "+service.name+". Enter the requested information and review it before submitting.":"Open Services → "+service.name+". Complete the displayed information, select an available schedule, review your details and confirm. Track the submitted request in My Request.";
       return result(official?"requirements":"document_request",service.route,"Open "+service.name,(official?"The portal does not establish official document requirements or fees. Review the "+service.name+" form and confirm any official requirements with the university. ":"")+guidance,service);

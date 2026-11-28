@@ -56,17 +56,17 @@ window.initializeStaffHelpSupport = () => {
     ["question", "answer", "category", "relatedService"].forEach((key) => { form.elements[key].value = record?.[key] || ""; }); form.elements.keywords.value = record?.keywords.join(", ") || "";
     $("staff-faq-editor-title").textContent = record ? `Edit ${record.id}` : "Create FAQ"; $("staff-faq-editor-feedback").textContent = ""; $("staff-faq-publish").hidden = !tickets.capabilities().includes("faqPublish"); baseline = JSON.stringify(input()); dirty = false; editor.showModal(); form.elements.question.focus();
   }
-  function saveFAQ(action) {
+  async function saveFAQ(action) {
     if (!form.reportValidity()) return;
     try {
       const data = faqs.validate(input());
-      const commit = () => { const saved = faqs.save(data, { id: editing?.id, revision: editing?.revision, token, action, confirmed: action === "publish" }); editing = saved; dirty = false; editor.close(); renderFAQs(); $("staff-support-feedback").textContent = action === "publish" ? "Published FAQ snapshot saved; student Help and the assistant use this version in this browser." : "Draft saved. Any previous published snapshot remains unchanged."; };
-      if (action === "publish") ui.ask("Confirm FAQ Publication", `${data.question}. Publish this general portal guidance to students and the keyword-based assistant?`, commit, null); else commit();
+      const commit = async () => { const saved = await faqs.save(data, { id: editing?.id, revision: editing?.revision, token, action, confirmed: action === "publish" }); editing = saved; dirty = false; editor.close(); renderFAQs(); $("staff-support-feedback").textContent = action === "publish" ? "Published FAQ snapshot saved; student Help and the assistant use this version across devices." : "Draft saved. Any previous published snapshot remains unchanged."; };
+      if (action === "publish") ui.ask("Confirm FAQ Publication", `${data.question}. Publish this general portal guidance to students and the keyword-based assistant?`, commit, null); else await commit();
     } catch (error) { $("staff-faq-editor-feedback").textContent = error.message; }
   }
   function deleteFAQ(record) {
-    ui.ask("Delete FAQ", `${record.question}. Permanently delete this FAQ, its answer and saved versions from FAQ Management, student Help and the assistant?`, () => {
-      faqs.remove(record.id, record.revision, true);
+    ui.ask("Delete FAQ", `${record.question}. Permanently delete this FAQ, its answer and saved versions from FAQ Management, student Help and the assistant?`, async () => {
+      await faqs.remove(record.id, record.revision, true);
       if (details.open) details.close();
       renderFAQs(); $("staff-support-feedback").textContent = "FAQ deleted.";
     }, null);
@@ -76,7 +76,7 @@ window.initializeStaffHelpSupport = () => {
     $("staff-faq-details-title").textContent = "FAQ Details & Versions"; const body = $("staff-faq-details-body"); body.replaceChildren(ui.faqCard(record, true), ui.el("p", `${record.id} · ${record.status}${unpublished(record) ? " · Has unpublished working changes" : ""}`));
     const actions = ui.el("div", undefined, "support-actions"); if (faqs.editable(record)) actions.append(ui.button("Edit Answer", () => { editFAQ(record); form.elements.answer.focus(); }));
     if (faqs.deletable(record)) actions.append(ui.button("Delete FAQ", () => deleteFAQ(record)));
-    if (record.status !== faqs.STATUS.ARCHIVED && tickets.capabilities().includes("faqArchive")) actions.append(ui.button("Archive FAQ", () => ui.ask("Archive FAQ", `${record.question}. Preserve versions and remove this entry from student Help and assistant matching?`, () => { faqs.archive(record.id, record.revision, true); details.close(); renderFAQs(); }, null)));
+    if (record.status !== faqs.STATUS.ARCHIVED && tickets.capabilities().includes("faqArchive")) actions.append(ui.button("Archive FAQ", () => ui.ask("Archive FAQ", `${record.question}. Preserve versions and remove this entry from student Help and assistant matching?`, async () => { await faqs.archive(record.id, record.revision, true); details.close(); renderFAQs(); }, null)));
     body.append(actions, ui.el("h4", "Preserved published versions")); record.versions.slice().reverse().forEach((version) => { const item = ui.el("details"); item.append(ui.el("summary", `Version ${version.version} · ${ui.date(version.publishedAt)} · ${version.publisher}`), ui.faqCard(version)); body.append(item); });
     body.append(ui.el("h4", "FAQ activity history")); const history = ui.el("ol", undefined, "support-history"); record.history.slice().reverse().forEach((entry) => { const item = ui.el("li"); item.append(ui.el("strong", entry.action), ui.el("time", ui.date(entry.timestamp)), ui.el("small", entry.actor)); history.append(item); }); body.append(history); details.showModal(); $("staff-faq-details-title").focus();
   }
@@ -88,7 +88,7 @@ window.initializeStaffHelpSupport = () => {
   $("staff-faq-editor-close").addEventListener("click", closeEditor); editor.addEventListener("cancel", (event) => { if (dirty && !window.confirm("Discard unsaved FAQ changes?")) event.preventDefault(); else dirty = false; });
   editor.addEventListener("close", () => { if (!$("support-confirm-dialog").open && !details.open && current() && document.querySelector("#staff-screen").dataset.currentPage === "staff-help-support") $("staff-help-support-title").focus(); });
   $("staff-faq-details-close").addEventListener("click", () => details.close()); details.addEventListener("close", () => { if (editor.open && $("staff-faq-details-title").textContent === "Unpublished FAQ Preview") $("staff-faq-preview").focus(); });
-  $("staff-knowledge-test").addEventListener("submit", (event) => { event.preventDefault(); $("staff-knowledge-answer").textContent = faqs.answer(event.target.elements.question.value); });
+  $("staff-knowledge-test").addEventListener("submit", async (event) => { event.preventDefault(); const output=$("staff-knowledge-answer"), q=event.target.elements.question.value; try { await faqs.refresh?.(); output.textContent=window.PortalAIService?.interpret(q,{context:false})?.answer||faqs.answer(q); } catch(error){output.textContent=error.message;} });
   ["portal:staffbeforenavigate", "portal:staffbeforelogout"].forEach((name) => document.addEventListener(name, (event) => { if (editor.open && dirty) { if (!window.confirm("Discard unsaved FAQ changes before leaving?")) event.preventDefault(); else dirty = false; } }));
   window.addEventListener("beforeunload", (event) => { if (dirty) { event.preventDefault(); event.returnValue = ""; } });
   document.addEventListener("portal:staffpagechange", (event) => { if (event.detail === "staff-help-support") render(); });
