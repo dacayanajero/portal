@@ -63,10 +63,8 @@
 .nav-icon { display: grid; place-items: center; flex: 0 0 23px; height: 25px; color: #8fa7cf; }
 .nav-icon .portal-icon { width: 23px; height: 23px; stroke-width: 1.5; }
 .nav-item.is-active .nav-icon { color: var(--dashboard-gold); }
-.services-chevron.portal-icon { width: 16px; height: 16px; margin-left: auto; transition: transform .18s; }
-.services-toggle[aria-expanded="true"] .services-chevron { transform: rotate(180deg); }
 .services-submenu { display: flex; flex-direction: column; gap: 5px; margin: 7px 0 4px 27px; padding-left: 12px; border-left: 1px solid #ffffff24; }
-.nav-subitem { display: flex; align-items: center; gap: 9px; min-height: 40px; padding: 10px 12px; border: 1px solid transparent; border-radius: 8px; color: #bfcce3; text-decoration: none; font-size: 13px; line-height: 1.4; }
+.nav-subitem { display: flex; align-items: center; gap: 9px; width: 100%; min-height: 40px; padding: 10px 12px; border: 1px solid transparent; border-radius: 8px; background: transparent; color: #bfcce3; text-align: left; text-decoration: none; font-size: 13px; line-height: 1.4; }
 .nav-subitem::before { content: ""; flex: 0 0 5px; width: 5px; height: 5px; border-radius: 50%; background: #8fa7cf; }
 .nav-subitem:hover { background: #ffffff09; color: #fff; }
 .nav-subitem.is-active { border-color: #ffffff12; background: #ffffff14; color: #ffdc7d; font-weight: 650; box-shadow: inset 3px 0 0 var(--dashboard-gold); }
@@ -230,15 +228,22 @@
 .settings-account-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 22px 24px; }
 .settings-field { min-width: 0; }
 .settings-field label { display: block; margin: 0 0 4px; color: var(--ink-muted); font-size: 12px; font-weight: 600; line-height: 1.35; }
-.settings-field :is(input, textarea) { display: block; width: 100%; min-width: 0; min-height: 28px; padding: 2px 0; border: 1px solid transparent; border-radius: var(--radius-sm); background: transparent; color: var(--ink); font: inherit; font-size: 15px; font-weight: 600; line-height: 1.4; text-overflow: ellipsis; }
+.settings-field :is(input, textarea, select) { display: block; width: 100%; min-width: 0; min-height: 28px; padding: 2px 0; border: 1px solid transparent; border-radius: var(--radius-sm); background: transparent; color: var(--ink); font: inherit; font-size: 15px; font-weight: 600; line-height: 1.4; text-overflow: ellipsis; }
+.settings-field select:disabled { appearance: none; opacity: 1; cursor: default; }
+.settings-field select:enabled { min-height: 44px; padding: 9px 12px; border-color: #97b8df; background: var(--surface); font-weight: 400; }
+.settings-field select:focus-visible { outline: 2px solid var(--navy); outline-offset: 1px; border-color: var(--navy); }
+.settings-field select[aria-invalid="true"] { border-color: var(--error); }
 .settings-field textarea { min-height: 28px; resize: none; overflow: hidden; overflow-wrap: anywhere; text-overflow: clip; }
 .settings-field :is(input, textarea)::placeholder { color: var(--ink-subtle); font-weight: 400; opacity: 1; }
 .settings-field :is(input, textarea):not([readonly]) { min-height: 44px; padding: 9px 12px; border-color: #97b8df; background: var(--surface); font-weight: 400; }
 .settings-field :is(input, textarea):focus-visible, .settings-form-field input:focus-visible { outline: 2px solid var(--navy); outline-offset: 1px; border-color: var(--navy); }
 .settings-field :is(input, textarea)[aria-invalid="true"], .settings-form-field input[aria-invalid="true"] { border-color: var(--error); }
 .settings-semester { grid-column: 2 / -1; }
-.settings-email { grid-column: 2 / -1; }
+.settings-email { grid-column: 1 / -1; }
 .settings-address { grid-column: 1 / -1; }
+.phone-edit-control { position: relative; min-height: 44px; }
+.phone-edit-control input, .phone-edit-control input:not([readonly]) { min-height: 44px; padding-right: 52px; }
+.phone-edit-control .phone-edit-button { position: absolute; top: 50%; right: 6px; width: 36px; padding: 6px; transform: translateY(-50%); }
 .settings-description { max-width: 580px; margin: 4px 0 22px; color: var(--dashboard-muted); font-size: 14px; line-height: 1.6; }
 .settings-password-form { display: grid; gap: 16px; max-width: 420px; }
 .settings-form-field label { display: block; margin-bottom: 6px; color: var(--ink-muted); font-size: 13px; font-weight: 600; }
@@ -458,6 +463,3 @@
 @media (prefers-reduced-motion: reduce) {
   .dashboard-sidebar { transition: none; }
 }
-
-
-

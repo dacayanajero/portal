@@ -1,6 +1,68 @@
 "use strict";
 
+window.initializePortalLoginLayout = () => {
+  const screen = document.querySelector("#login-screen");
+  if (screen.dataset.layoutInitialized) return;
+  screen.dataset.layoutInitialized = "true";
+  const panel = screen.querySelector(".login-panel");
+  const content = screen.querySelector(".login-content");
+  const desktop = window.matchMedia("(min-width: 901px)");
+
+  function fitContent() {
+    if (!desktop.matches) {
+      content.style.removeProperty("--login-content-scale");
+      return;
+    }
+    if (!panel.clientHeight || !content.offsetHeight) return;
+    const style = getComputedStyle(panel);
+    const availableHeight = panel.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
+    content.style.setProperty("--login-content-scale", String(Math.min(1, Math.max(0, availableHeight) / content.offsetHeight)));
+    screen.scrollTop = 0;
+  }
+
+  const observer = new ResizeObserver(fitContent);
+  observer.observe(panel);
+  observer.observe(content);
+  desktop.addEventListener("change", fitContent);
+  fitContent();
+};
+
+window.attachPortalPhoneInput = (input, showWarning) => {
+  const validPrefix = value => !value || value === "0" || value.startsWith("09");
+  let previous = "";
+  input.addEventListener("focus", () => { previous = input.value; });
+  input.addEventListener("beforeinput", event => {
+    if (input.readOnly || event.inputType !== "insertText" || !event.data) return;
+    const proposed = input.value.slice(0, input.selectionStart) + event.data + input.value.slice(input.selectionEnd);
+    if (/\D/.test(event.data)) {
+      event.preventDefault();
+      showWarning("Phone number accepts numbers only. Letters and other characters are not allowed.");
+    } else if (!validPrefix(proposed)) {
+      event.preventDefault();
+      showWarning("Phone number must start with 09.");
+    }
+  });
+  input.addEventListener("input", () => {
+    const value = input.value;
+    const position = input.selectionStart;
+    let cleaned = value.replace(/\D/g, "").slice(0, 11);
+    let warning = cleaned !== value ? "Phone number accepts numbers only and must contain 11 digits starting with 09." : "";
+    if (!validPrefix(cleaned)) {
+      cleaned = previous;
+      warning = "Phone number must start with 09.";
+    }
+    input.value = cleaned;
+    if (position !== null) {
+      const cursor = Math.min(cleaned.length, value.slice(0, position).replace(/\D/g, "").length);
+      input.setSelectionRange(cursor, cursor);
+    }
+    previous = cleaned;
+    if (warning) showWarning(warning);
+  });
+};
+
 window.initializePortalLogin = () => {
+  window.initializePortalLoginLayout();
   const roleButtons = [...document.querySelectorAll("[data-role]")];
   const loginForm = document.querySelector("#login-form");
   const accountInput = document.querySelector("#account-number");
@@ -11,6 +73,53 @@ window.initializePortalLogin = () => {
   const registerPrompt = document.querySelector("#register-prompt");
   const provisionNote = document.querySelector("#staff-provision-note");
   const accounts = window.PortalAccounts;
+  const registerNumber = document.querySelector("#register-number");
+  const registerPhone = document.querySelector("#register-phone");
+  function restrictRegistrationInput(input, invalidCharacters, message, phone = false) {
+    const warning = document.getElementById(`${input.id}-warning`);
+    let previous = "";
+    const validPrefix = value => !value || value === "0" || value.startsWith("09");
+    function showWarning(text = "") {
+      warning.textContent = text;
+      warning.hidden = !text;
+      input.setAttribute("aria-invalid", String(Boolean(text)));
+    }
+    input.addEventListener("beforeinput", event => {
+      if (event.inputType !== "insertText" || !event.data) return;
+      const proposed = input.value.slice(0, input.selectionStart) + event.data + input.value.slice(input.selectionEnd);
+      if (event.data.replace(invalidCharacters, "") !== event.data) {
+        event.preventDefault();
+        showWarning(message);
+      } else if (phone && !validPrefix(proposed)) {
+        event.preventDefault();
+        showWarning("Phone number must start with 09.");
+      }
+    });
+    input.addEventListener("input", () => {
+      const value = input.value;
+      const position = input.selectionStart;
+      let cleaned = value.replace(invalidCharacters, "");
+      let warningText = cleaned !== value ? message : "";
+      if (phone && !validPrefix(cleaned)) {
+        cleaned = previous;
+        warningText = "Phone number must start with 09.";
+      }
+      if (phone) cleaned = cleaned.slice(0, 11);
+      input.value = cleaned;
+      if (position !== null) {
+        const cursor = Math.min(cleaned.length, value.slice(0, position).replace(invalidCharacters, "").length);
+        input.setSelectionRange(cursor, cursor);
+      }
+      previous = cleaned;
+      showWarning(warningText);
+    });
+    if (phone) input.addEventListener("blur", () => {
+      if (input.value && !/^09\d{9}$/.test(input.value)) showWarning("Enter an 11-digit phone number starting with 09.");
+    });
+    input.form.addEventListener("reset", () => { previous = ""; showWarning(); });
+  }
+  restrictRegistrationInput(registerNumber, /[^0-9-]/g, "Student number accepts numbers and hyphens (-) only. Letters and other characters are not allowed.");
+  restrictRegistrationInput(registerPhone, /[^0-9]/g, "Phone number accepts numbers only. Letters and other characters are not allowed.", true);
   let activeRole = "student";
   let loginPending = false;
   let registrationPending = false;
@@ -179,7 +288,7 @@ window.initializePortalLogin = () => {
     });
 
     dialog.addEventListener("input", (event) => {
-      if (event.target.matches("input")) event.target.removeAttribute("aria-invalid");
+      if (event.target.matches("input") && event.target !== registerNumber && event.target !== registerPhone) event.target.removeAttribute("aria-invalid");
       const status = dialog.querySelector(".dialog-status");
       if (!status) return;
       status.textContent = "";
@@ -192,7 +301,12 @@ window.initializePortalLogin = () => {
 
     form.querySelectorAll("input, select").forEach((input) => {
       const blank = !input.value.trim();
-      const valid = !blank && input.checkValidity();
+      const valid = (!input.required || !blank) && input.checkValidity();
+      if (input === registerPhone && !valid) {
+        const warning = document.querySelector("#register-phone-warning");
+        warning.textContent = "Enter an 11-digit phone number starting with 09.";
+        warning.hidden = false;
+      }
       input.setAttribute("aria-invalid", String(!valid));
       if (!valid && !firstInvalid) firstInvalid = input;
     });
@@ -263,6 +377,7 @@ window.initializePortalLogin = () => {
         fullName: registerForm.elements.name.value,
         accountNumber: registerForm.elements.accountNumber.value,
         email: registerForm.elements.email.value,
+        phoneNumber: registerForm.elements.phoneNumber.value,
         password: registerForm.elements.newPassword.value,
         college: registerForm.elements.college.value,
         program: registerForm.elements.program.value,
@@ -281,7 +396,9 @@ window.initializePortalLogin = () => {
       passwordInput.focus();
     } catch (error) {
       const message = String(error?.message || "Unable to create account.");
-      status.textContent = /email rate limit exceeded|over_email_send_rate_limit/i.test(message)
+      status.textContent = /password should contain at least one character of each/i.test(message)
+        ? "Password must contain at least one uppercase letter, one lowercase letter, one number, and one special character."
+        : /email rate limit exceeded|over_email_send_rate_limit/i.test(message)
         ? "Supabase has reached its confirmation-email limit. Please try later, or ask the project administrator to configure custom SMTP under Authentication settings. Do not repeatedly submit the form."
         : message;
     } finally {

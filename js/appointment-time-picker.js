@@ -1,11 +1,19 @@
 "use strict";
 
 (() => {
+  const fullSlots = new Set();
+  const isUnavailable = (date, start) => fullSlots.has(`${date}T${start}`);
+  function markUnavailable(date, start) {
+    fullSlots.add(`${date}T${start}`);
+    document.dispatchEvent(new Event("portal:slotavailabilitychanged"));
+  }
+
   function attach(input, button) {
     if (input.dataset.appointmentTimePicker) return;
     input.dataset.appointmentTimePicker = "";
     // Native time pickers cannot disable a gap within their min/max range.
     input.readOnly = true;
+    const dateInput = input.form?.elements.appointmentDate;
     const picker = document.createElement("div");
     picker.className = "appointment-time-picker";
     picker.id = `${input.id}-picker`;
@@ -21,8 +29,14 @@
     const minutes = document.createElement("select");
     minutes.setAttribute("aria-label", "Appointment minute");
     const time = (hour, minute) => `${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")}`;
-    const available = (value) => value >= input.min && value <= input.max
-      && !window.PortalAppointmentService.startOverlapsLunch(value);
+    const available = (value) => {
+      if (value < input.min || value > input.max || window.PortalAppointmentService.startOverlapsLunch(value)) return false;
+      const date = dateInput?.value;
+      if (!date) return true;
+      if (isUnavailable(date, value)) return false;
+      const [hour, minute] = value.split(":").map(Number);
+      return window.PortalAppointmentService.availability(date, value, time(hour + 1, minute)).remaining > 0;
+    };
     for (let hour = 8; hour <= 16; hour += 1) {
       const option = new Option(`${hour % 12 || 12} ${hour >= 12 ? "PM" : "AM"}${hour === 12 ? " — Lunch break" : ""}`, String(hour));
       option.disabled = !available(time(hour, 0));
@@ -47,9 +61,29 @@
 
     function updateMinutes() {
       for (const option of minutes.options) {
-        option.disabled = !available(time(Number(hours.value), Number(option.value)));
+        option.disabled = !hours.value || !available(time(Number(hours.value), Number(option.value)));
       }
-      if (minutes.selectedOptions[0]?.disabled) minutes.value = "0";
+      if (!minutes.value || minutes.selectedOptions[0]?.disabled) {
+        minutes.value = [...minutes.options].find(option => !option.disabled)?.value || "";
+      }
+      minutes.disabled = !minutes.value;
+      done.disabled = !hours.value || !minutes.value;
+    }
+
+    function refresh() {
+      for (const option of hours.options) {
+        const hour = Number(option.value);
+        option.disabled = !Array.from({ length: 60 }, (_, minute) => time(hour, minute)).some(available);
+        option.textContent = `${hour % 12 || 12} ${hour >= 12 ? "PM" : "AM"}${hour === 12 ? " — Lunch break" : option.disabled ? " — Fully booked" : ""}`;
+      }
+      if (!hours.value || hours.selectedOptions[0]?.disabled) {
+        hours.value = [...hours.options].find(option => !option.disabled)?.value || "";
+      }
+      hours.disabled = !hours.value;
+      updateMinutes();
+      note.textContent = hours.value
+        ? "12:00 PM–1:00 PM is unavailable. Appointments last 1 hour. Fully booked times cannot be selected."
+        : "No available time slots remain for the selected date. Please select another date.";
     }
 
     function close(focus = false) {
@@ -61,11 +95,11 @@
 
     function open() {
       if (input.disabled) return;
-      const value = available(input.value) ? input.value : input.min;
+      const value = input.value || input.min;
       const [hour, minute] = value.split(":").map(Number);
       hours.value = String(hour);
       minutes.value = String(minute);
-      updateMinutes();
+      refresh();
       picker.hidden = false;
       input.setAttribute("aria-expanded", "true");
       button.setAttribute("aria-expanded", "true");
@@ -73,6 +107,7 @@
     }
 
     function commit() {
+      if (!hours.value || !minutes.value) return;
       const value = time(Number(hours.value), Number(minutes.value));
       if (!available(value)) return;
       input.value = value;
@@ -102,7 +137,12 @@
     });
     document.addEventListener("portal:pagechange", () => close());
     document.addEventListener("portal:accountchange", () => close());
+    const refreshWhenOpen = () => { if (!picker.hidden) refresh(); };
+    dateInput?.addEventListener("input", refreshWhenOpen);
+    dateInput?.addEventListener("change", refreshWhenOpen);
+    document.addEventListener("portal:appointmentschanged", refreshWhenOpen);
+    document.addEventListener("portal:slotavailabilitychanged", refreshWhenOpen);
   }
 
-  window.PortalAppointmentTimePicker = Object.freeze({ attach });
+  window.PortalAppointmentTimePicker = Object.freeze({ attach, markUnavailable, isUnavailable });
 })();

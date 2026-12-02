@@ -17,9 +17,7 @@ window.initializePortalDashboard = () => {
   const sidebarToggle = document.querySelector("#sidebar-toggle");
   const sidebarOverlay = document.querySelector("#sidebar-overlay");
   const sidebar = document.querySelector("#dashboard-sidebar");
-  const servicesGroup = document.querySelector("#services-nav-group");
   const servicesToggle = document.querySelector("#services-toggle");
-  const servicesSubmenu = document.querySelector("#services-submenu");
   const servicePages = new Set(["services", "grade-slip", "registration-form", "id-printing"]);
   const accountDropdown = document.querySelector("#account-dropdown");
   const accountToggle = document.querySelector("#account-toggle");
@@ -31,9 +29,11 @@ window.initializePortalDashboard = () => {
   const profileEditButton = document.querySelector("#profile-edit-button");
   const profileEditLabel = document.querySelector("#profile-edit-label");
   const profileEditIcon = document.querySelector("#profile-edit-icon");
+  const profilePhoneEdit = document.querySelector("#profile-phone-edit");
   const accounts = window.PortalAccounts;
   const requestService = window.PortalRequestService;
   const profileInputs = [...profileForm.querySelectorAll("[data-profile-editable]")];
+  const editableProfileNames = new Set(["yearLevel", "semester", "phoneNumber"]);
   const routes = Object.fromEntries(Object.entries(window.PortalRoutes).map(([page, route]) => [page, route.hash]));
   const completionPages = new Set(Object.keys(routes).filter((page) => page.endsWith("-complete")));
   let selectedDocument = "";
@@ -73,8 +73,8 @@ window.initializePortalDashboard = () => {
       input.setCustomValidity("");
       if (input.required && !input.value.trim()) input.setCustomValidity("This field is required.");
       if (input.maxLength >= 0 && input.value.length > input.maxLength) input.setCustomValidity(`Use at most ${input.maxLength} characters.`);
-      if (input.name === "phoneNumber" && input.value.trim() && (!/^[+\d() .-]+$/.test(input.value) || input.value.replace(/\D/g, "").length < 7)) {
-        input.setCustomValidity("Please enter a valid phone number.");
+      if (input.name === "phoneNumber" && input.value.trim() && !/^09\d{9}$/.test(input.value.trim())) {
+        input.setCustomValidity("Enter an 11-digit phone number starting with 09.");
       }
       const valid = input.checkValidity();
       input.readOnly = wasReadOnly;
@@ -107,6 +107,9 @@ window.initializePortalDashboard = () => {
     window.clearTimeout(profileSaveTimer);
     profileSaveTimer = undefined;
     if (!activeAccount) return false;
+    profileInputs.forEach((input) => {
+      if (!editableProfileNames.has(input.name)) input.value = activeAccount[input.name] || "";
+    });
     const invalid = validateProfile();
     if (invalid) {
       const label = profileForm.querySelector(`label[for="${invalid.id}"]`).textContent;
@@ -139,7 +142,7 @@ window.initializePortalDashboard = () => {
       })) return;
       const defaults = profileInputs.map((input) => input.value);
       profileInputs.forEach((input) => {
-        if (typeof saved.profile[input.name] === "string") input.value = saved.profile[input.name];
+        if (editableProfileNames.has(input.name) && typeof saved.profile[input.name] === "string") input.value = saved.profile[input.name];
       });
       if (validateProfile()) {
         profileInputs.forEach((input, index) => {
@@ -159,8 +162,9 @@ window.initializePortalDashboard = () => {
   function setProfileEditing(editing) {
     profileEditing = editing;
     profileInputs.forEach((input) => {
-      if (input.tagName === "SELECT") input.disabled = !editing;
-      else input.readOnly = !editing;
+      const canEdit = editing && editableProfileNames.has(input.name);
+      if (input.tagName === "SELECT") input.disabled = !canEdit;
+      else input.readOnly = !canEdit;
     });
     profileEditButton.setAttribute("aria-pressed", String(editing));
     const label = editing ? "Finish editing profile information" : "Edit profile information";
@@ -168,6 +172,10 @@ window.initializePortalDashboard = () => {
     profileEditButton.title = label;
     profileEditLabel.textContent = editing ? "Done" : "Edit";
     profileEditIcon.setAttribute("href", editing ? "#icon-check" : "#icon-pencil");
+    profilePhoneEdit.setAttribute("aria-pressed", String(editing));
+    profilePhoneEdit.setAttribute("aria-label", editing ? "Save phone number" : "Edit phone number");
+    profilePhoneEdit.title = editing ? "Save phone number" : "Edit phone number";
+    profilePhoneEdit.querySelector("use").setAttribute("href", editing ? "#icon-check" : "#icon-pencil");
   }
 
   function finishProfileEditing() {
@@ -185,7 +193,18 @@ window.initializePortalDashboard = () => {
       finishProfileEditing();
     } else {
       setProfileEditing(true);
-      profileInputs[0].focus();
+      profileInputs.find((input) => editableProfileNames.has(input.name))?.focus();
+    }
+  });
+
+  profilePhoneEdit.addEventListener("click", () => {
+    if (!activeAccount) return;
+    if (profileEditing) {
+      finishProfileEditing();
+      if (!profileEditing) profilePhoneEdit.focus();
+    } else {
+      setProfileEditing(true);
+      profileForm.elements.phoneNumber.focus();
     }
   });
 
@@ -223,6 +242,7 @@ window.initializePortalDashboard = () => {
     });
     input.addEventListener("change", saveProfile);
   });
+  window.attachPortalPhoneInput(profileForm.elements.phoneNumber, message => setProfileStatus(message, true));
   profileForm.addEventListener("submit", (event) => {
     event.preventDefault();
     if (profileEditing) finishProfileEditing();
@@ -242,9 +262,7 @@ window.initializePortalDashboard = () => {
     sidebarToggle.setAttribute("aria-label", label);
     sidebarToggle.title = label;
     sidebarOverlay.hidden = !mobile || !open;
-    if (!open && servicesSubmenu.contains(document.activeElement)) sidebarToggle.focus();
     sidebar.inert = !available;
-    if (!open) setServicesExpanded(false);
   }
 
   function closeNavigation() {
@@ -254,31 +272,6 @@ window.initializePortalDashboard = () => {
 
   mobileNavigation.addEventListener("change", closeNavigation);
   closeNavigation();
-
-  function setServicesExpanded(open) {
-    servicesToggle.setAttribute("aria-expanded", String(open));
-    window.PortalMotion.disclose(servicesSubmenu, open);
-  }
-
-  servicesToggle.addEventListener("click", () => {
-    if (dashboardScreen.classList.contains("sidebar-collapsed")) {
-      if (mobileNavigation.matches) mobileSidebarOpen = true;
-      else desktopSidebarOpen = true;
-      syncNavigation();
-      setServicesExpanded(true);
-      document.dispatchEvent(new Event("portal:layoutchange"));
-      return;
-    }
-    setServicesExpanded(servicesToggle.getAttribute("aria-expanded") !== "true");
-  });
-  servicesGroup.addEventListener("keydown", (event) => {
-    if (event.key === "Escape" && !servicesSubmenu.hidden) {
-      event.preventDefault();
-      event.stopPropagation();
-      setServicesExpanded(false);
-      servicesToggle.focus();
-    }
-  });
 
   function closeAccountDropdown() {
     window.PortalMotion.swap([accountOptions], null);
@@ -320,7 +313,6 @@ window.initializePortalDashboard = () => {
     });
     const inServices = servicePages.has(page);
     servicesToggle.classList.toggle("is-active", inServices);
-    setServicesExpanded(inServices);
     closeNavigation();
     closeAccountDropdown();
     document.querySelectorAll(".portal-dialog[open]").forEach((dialog) => dialog.close());
@@ -416,7 +408,6 @@ window.initializePortalDashboard = () => {
     activeAccount = null;
     setProfileEditing(false);
     dashboardScreen.hidden = true;
-    setServicesExpanded(false);
     loginScreen.hidden = false;
     selectedRequestId = "";
     activeRequestId = "";
@@ -440,11 +431,24 @@ window.initializePortalDashboard = () => {
   document.querySelector("#logout-button").addEventListener("click", () => logOutStudent());
   document.addEventListener("portal:sessioninvalidated", (event) => { if (activeAccount && event.detail.role === "student" && !accounts.isSessionValid(activeAccount, false)) logOutStudent(true, event.detail.message); });
 
+  const requestPurpose = document.querySelector("#request-purpose");
+  const requestOtherPurpose = document.querySelector("#request-other-purpose");
+  function updateRequestPurpose() {
+    const other = requestPurpose.value === "Other";
+    document.querySelector("#request-other-purpose-field").hidden = !other;
+    requestOtherPurpose.disabled = !other;
+    requestOtherPurpose.required = other;
+    requestOtherPurpose.setCustomValidity("");
+  }
+  requestPurpose.addEventListener("change", updateRequestPurpose);
+  requestOtherPurpose.addEventListener("input", () => requestOtherPurpose.setCustomValidity(""));
+
   document.querySelectorAll("[data-request]").forEach((button) => {
     button.addEventListener("click", () => {
       selectedDocument = button.dataset.request;
       document.querySelector("#request-dialog-title").textContent = `Request ${selectedDocument}`;
       document.querySelector("#document-request-form").reset();
+      updateRequestPurpose();
       requestDialog.showModal();
     });
   });
@@ -982,9 +986,15 @@ window.initializePortalDashboard = () => {
     event.preventDefault();
     const button = event.currentTarget.querySelector('[type="submit"]');
     if (button?.disabled) return;
+    updateRequestPurpose();
+    if (requestPurpose.value === "Other" && !requestOtherPurpose.value.trim()) {
+      requestOtherPurpose.setCustomValidity("Please specify your purpose of request.");
+    }
+    if (!event.currentTarget.reportValidity()) return;
     if (button) button.disabled = true;
     try {
-      const request = await createRequest({ document: selectedDocument, purpose: document.querySelector("#request-purpose").value });
+      const purpose = requestPurpose.value === "Other" ? requestOtherPurpose.value.trim() : requestPurpose.value;
+      const request = await createRequest({ document: selectedDocument, purpose });
       if (request) requestDialog.close();
     } catch (error) {
       setRequestFeedback(error.message, true);
@@ -1156,7 +1166,7 @@ window.initializePortalDashboard = () => {
       const previousError = profileStatus.classList.contains("is-error");
       const previous = profileInputs.map((input) => input.value);
       profileInputs.forEach((input) => {
-        if (typeof values[input.name] === "string") input.value = values[input.name];
+        if (editableProfileNames.has(input.name) && typeof values[input.name] === "string") input.value = values[input.name];
       });
       if (saveProfile()) return { valid: true, ...profileSnapshot() };
       const invalidField = profileInputs.find((input) => input.getAttribute("aria-invalid") === "true")?.name;

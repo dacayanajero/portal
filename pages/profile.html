@@ -23,8 +23,7 @@
         <legend>Account Information</legend>
         <div class="profile-fields">
           <div class="profile-field"><label for="profile-email">Email Address</label><input id="profile-email" name="email" type="email" value="2023-103319@rtu.edu.ph" autocomplete="email" maxlength="254" required readonly data-profile-editable aria-describedby="profile-save-status"></div>
-          <div class="profile-field"><label for="profile-phone">Phone Number</label><input id="profile-phone" name="phoneNumber" type="tel" value="0999199192" placeholder="Add your phone number" autocomplete="tel" maxlength="20" readonly data-profile-editable aria-describedby="profile-save-status"></div>
-          <div class="profile-field"><label for="profile-address">Address</label><input id="profile-address" name="address" type="text" placeholder="Add your address" autocomplete="street-address" maxlength="254" readonly data-profile-editable aria-describedby="profile-save-status"></div>
+          <div class="profile-field"><label for="profile-phone">Phone Number</label><div class="phone-edit-control"><input id="profile-phone" name="phoneNumber" type="tel" inputmode="numeric" pattern="09[0-9]{9}" placeholder="Not provided" autocomplete="tel" maxlength="11" readonly data-profile-editable aria-describedby="profile-save-status"><button class="profile-edit-button phone-edit-button" id="profile-phone-edit" type="button" aria-label="Edit phone number" title="Edit phone number" aria-controls="profile-phone" aria-pressed="false"><svg class="portal-icon" aria-hidden="true"><use href="#icon-pencil"/></svg></button></div></div>
         </div>
       </fieldset>
 

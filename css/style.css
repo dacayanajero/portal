@@ -97,8 +97,8 @@ button:focus-visible, a:focus-visible { outline: var(--focus-ring-width) solid v
 
 /* Preserve the original split layout and curved blue-and-gold backdrop. */
 .portal-shell { position: relative; isolation: isolate; display: flex; min-height: 100svh; overflow: hidden; background: radial-gradient(ellipse at 18% 93%, #e1f5fc 0, transparent 49%), linear-gradient(120deg, #f1f7fd, #e7eff7 65%); }
-/* Sign-in is pinned to the viewport: it is out of the document flow, so the
-   page can never scroll. Only the card scrolls internally on short screens. */
+/* The desktop sign-in screen is one fixed composition. Narrow screens retain
+   the stacked, scrollable layout so the form remains accessible. */
 body:has(#login-screen:not([hidden])) { overflow: hidden; }
 #login-screen { position: fixed; inset: 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
 .brand-backdrop { position: fixed; z-index: -1; left: 49%; top: -35%; width: 112%; height: 176%; min-height: 1050px; border-radius: 50%; border: 12px solid #e5a20b; background: var(--navy); box-shadow: -28px 3px 45px 4px #1824236b; }
@@ -271,6 +271,7 @@ body:has(dialog[open]) { overflow: hidden; }
 .label-hint { display: inline-block; font-size: var(--text-xs); font-weight: var(--font-regular); color: #61798b; }
 .dialog-input { display: block; width: 100%; height: var(--control-height); padding: 10px var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface); color: var(--ink); font-size: var(--text-base); font-weight: var(--font-regular); line-height: var(--leading-body); }
 .dialog-input:hover { border-color: var(--border-strong); }
+#request-other-purpose { height: auto; min-height: 96px; resize: vertical; font-family: inherit; }
 .dialog-input::placeholder { color: var(--ink-subtle); opacity: 1; }
 .dialog-input:focus { outline: 2px solid var(--navy); outline-offset: 1px; border-color: var(--navy); }
 .dialog-input[aria-invalid="true"] { border-color: var(--error); }
@@ -301,8 +302,15 @@ body:has(dialog[open]) { overflow: hidden; }
 .privacy-statement-link:hover { color: var(--navy); text-decoration: underline; }
 .privacy-consent .field-error { grid-column: 2; }
 
+@media (min-width: 901px) {
+  #login-screen { height: 100svh; overflow: hidden; }
+  .login-panel { height: 100%; align-items: center; padding-top: 24px; padding-bottom: 56px; }
+  .login-content { flex-shrink: 0; scale: var(--login-content-scale, 1); transform-origin: center; }
+  .brand-panel { position: absolute; top: 0; right: 0; height: 100%; }
+}
+
 @media (min-width: 901px) and (max-height: 730px) {
-  .login-panel { padding-top: 56px; padding-bottom: 56px; }
+  .login-panel { padding-top: 20px; padding-bottom: 40px; }
   .brand-backdrop { min-height: 1000px; top: 50%; transform: translateY(-50%); }
 }
 

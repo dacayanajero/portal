@@ -30,7 +30,7 @@ window.initializeGradeSlip = () => {
   const completeTime = document.querySelector("#grade-slip-complete-time");
   const completeReference = document.querySelector("#grade-slip-complete-reference");
   const personalNames = ["fullName", "program", "yearLevel", "semester"];
-  const limits = { fullName: 100, program: 100, yearLevel: 30, semester: 40, academicYear: 9, requestedSemester: 40, appointmentDate: 10, appointmentStart: 5, purpose: 80, copies: 2, notes: 500 };
+  const limits = { fullName: 100, program: 100, yearLevel: 30, semester: 40, academicYear: 9, requestedSemester: 40, appointmentDate: 10, appointmentStart: 5, purpose: 80, otherPurpose: 80, copies: 2, notes: 500 };
   const legacyNames = new Set(["fullName", "program", "yearLevel", "semester", "academicYear", "purpose", "copies", "notes"]);
   let account = null;
   let storageKey = "";
@@ -39,6 +39,8 @@ window.initializeGradeSlip = () => {
   let savedAt = null;
   let hasDraft = false;
   let submitting = false;
+  const fullSlots = new Set();
+  const fullSlotMessage = "The selected appointment time slot has reached its maximum booking capacity. Kindly select another available time slot to proceed.";
   let lastProfile = {};
   let previousSemester = "";
   let pendingAccountNumber = null;
@@ -78,16 +80,39 @@ window.initializeGradeSlip = () => {
     return { end, nextDay, label: `${formatTime(startTimeField.value)} – ${formatTime(end)}${nextDay ? " (next day)" : ""}` };
   }
 
+  function updateSlotState() {
+    const range = timeRange();
+    const full = Boolean(dateField.value && range && (
+      fullSlots.has(`${dateField.value}T${startTimeField.value}`)
+      || window.PortalAppointmentTimePicker?.isUnavailable(dateField.value, startTimeField.value)
+      || window.PortalAppointmentService?.availability(dateField.value, startTimeField.value, range.end).remaining === 0
+    ));
+    submitButton.disabled = submitting || confirmation.open || full;
+    nextButton.disabled = submitting || (currentStep === 2 && full);
+    if (full) {
+      errorMessage.textContent = fullSlotMessage;
+      errorMessage.hidden = false;
+    } else if (errorMessage.textContent === fullSlotMessage) {
+      errorMessage.textContent = "";
+      errorMessage.hidden = true;
+    }
+    return full;
+  }
+
   function updateSchedule() {
+    updatePurpose();
     dateField.min = localDateString();
     const range = timeRange();
     endTimeField.value = range ? `${formatTime(range.end)}${range.nextDay ? " (next day)" : ""}` : "";
     timeRangeLabel.textContent = range ? `${range.label} · 1 hour` : "Available hours: 8:00 AM–5:00 PM. The last appointment starts at 4:00 PM. 12:00 PM–1:00 PM is unavailable.";
     timeRangeLabel.classList.toggle("has-time", Boolean(range));
+    updateSlotState();
   }
 
   function requestDetails() {
     const data = values(true);
+    data.purpose = data.purpose === "Other" ? data.otherPurpose : data.purpose;
+    if (form.elements.purpose.value !== "Other") delete data.otherPurpose;
     const range = timeRange();
     return { ...data, appointmentDateLabel: formatDate(data.appointmentDate), appointmentEnd: range?.end || "", appointmentEndNextDay: range?.nextDay || false, appointmentTimeRange: range?.label || "" };
   }
@@ -158,9 +183,21 @@ window.initializeGradeSlip = () => {
     if (input.name === "purpose" && !input.value) input.value = "Personal copy";
   }
 
+  function updatePurpose() {
+    const other = form.elements.purpose.value === "Other";
+    const input = form.elements.otherPurpose;
+    document.querySelector("#grade-slip-other-purpose-field").hidden = !other;
+    input.disabled = !other;
+    input.required = other;
+    input.setCustomValidity("");
+    input.removeAttribute("aria-invalid");
+  }
+  form.elements.purpose.addEventListener("change", updatePurpose);
+
   function clearErrors() {
     errorMessage.hidden = true;
     errorMessage.textContent = "";
+    updateSlotState();
   }
 
   function showSavedTime() {
@@ -275,6 +312,7 @@ window.initializeGradeSlip = () => {
 
   function goToStep(step) {
     if (!account || submitting || step < 1 || step > 3) return;
+    if (step === 3 && step > currentStep && updateSlotState()) return;
     if (step > currentStep) {
       for (let previous = 1; previous < step; previous += 1) {
         const invalid = validatePanel(previous);
@@ -335,11 +373,12 @@ window.initializeGradeSlip = () => {
           && Number.isFinite(draft.updatedAt) && draft.updatedAt > 0
           && fields.every((input) => {
             const value = draft.fields?.[input.name];
+            if (input.name === "otherPurpose" && value === undefined) return true;
             if (draft.version === 1 && value === undefined && !legacyNames.has(input.name)) return true;
             return typeof value === "string" && value.length <= limits[input.name];
           })) {
           fields.forEach((input) => {
-            if (typeof draft.fields[input.name] === "string") setFieldValue(input, draft.fields[input.name]);
+            if (!["fullName", "program"].includes(input.name) && typeof draft.fields[input.name] === "string") setFieldValue(input, draft.fields[input.name]);
           });
           if (draft.fields.requestedSemester === undefined) setFieldValue(form.elements.requestedSemester, form.elements.semester.value);
           previousSemester = form.elements.semester.value;
@@ -392,6 +431,7 @@ window.initializeGradeSlip = () => {
   });
 
   function validateSubmission() {
+    if (updateSlotState()) return false;
     for (const step of [1, 2]) {
       const invalid = validatePanel(step);
       if (invalid) {
@@ -434,8 +474,8 @@ window.initializeGradeSlip = () => {
     confirmYes.disabled = false;
     confirmNo.disabled = false;
     if (!submitting) {
-      submitButton.disabled = false;
-      if (account && onGradeSlipPage() && currentStep === 3) submitButton.focus();
+      updateSlotState();
+      if (!submitButton.disabled && account && onGradeSlipPage() && currentStep === 3) submitButton.focus();
     }
   });
 
@@ -455,9 +495,16 @@ window.initializeGradeSlip = () => {
       );
     } catch (error) {
       submitting = false;
-      submitButton.disabled = false;
+      const slotFull = /time slot is already full/i.test(error.message);
+      if (slotFull) {
+        fullSlots.add(`${dateField.value}T${startTimeField.value}`);
+        window.PortalAppointmentTimePicker?.markUnavailable(dateField.value, startTimeField.value);
+      }
       confirmation.close("error");
-      errorMessage.textContent = "Request was not saved to Supabase: " + error.message;
+      updateSlotState();
+      errorMessage.textContent = slotFull
+        ? fullSlotMessage
+        : "Your request could not be submitted. Please try again.";
       errorMessage.hidden = false;
       return;
     }
@@ -465,7 +512,7 @@ window.initializeGradeSlip = () => {
       submitting = false;
       submitButton.disabled = false;
       confirmation.close("error");
-      errorMessage.textContent = "Supabase did not confirm your request. Please sign in and try again.";
+      errorMessage.textContent = "Your request could not be confirmed. Please sign in and try again.";
       errorMessage.hidden = false;
       return;
     }
@@ -513,10 +560,11 @@ window.initializeGradeSlip = () => {
     if (event.detail === "grade-slip") {
       resizeProgram();
       submitting = false;
-      submitButton.disabled = false;
+      updateSlotState();
       showSavedTime();
     } else if (saveTimer !== undefined) saveDraft();
   });
+  document.addEventListener("portal:appointmentschanged", updateSlotState);
   document.addEventListener("portal:beforelogout", () => {
     if (account && hasDraft) saveDraft();
   });

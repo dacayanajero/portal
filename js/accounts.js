@@ -177,12 +177,13 @@
     }
   }
 
-  async function register({ fullName, accountNumber, email, password, college, program, role = "student" }) {
+  async function register({ fullName, accountNumber, email, phoneNumber, password, college, program, role = "student" }) {
     if (role !== "student") throw new Error("Staff registration is restricted to administrators.");
     const number = String(accountNumber || "").trim();
     if (number.length < 3 || number.length > 30) throw new Error("Student number must contain 3–30 characters.");
+    if (!/^[0-9-]+$/.test(number)) throw new Error("Student number must contain numbers and hyphens (-) only.");
     if (String(password || "").length < 8 || String(password || "").length > 128) throw new Error("Use a password between 8 and 128 characters.");
-    const result = await window.PortalSupabaseApi.signUpStudent({ fullName, accountNumber: number, email, password, college, program });
+    const result = await window.PortalSupabaseApi.signUpStudent({ fullName, accountNumber: number, email, phoneNumber, password, college, program });
     // If email confirmation is disabled, Supabase signs in at registration.
     // Return to the login form instead of opening a dashboard unexpectedly.
     if (!result.needsEmailConfirmation) {

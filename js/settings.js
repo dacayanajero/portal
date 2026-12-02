@@ -4,11 +4,12 @@ window.initializePortalSettings = () => {
   const profile = window.PortalProfile;
   const accounts = window.PortalAccounts;
   const accountForm = document.querySelector("#settings-account-form");
-  const accountInputs = [...accountForm.querySelectorAll("input:not([name='studentNumber']), textarea")];
+  const accountInputs = [...accountForm.querySelectorAll("[name='yearLevel'], [name='semester'], [name='phoneNumber']")];
   const programField = document.querySelector("#settings-program");
   const editButton = document.querySelector("#settings-edit-button");
   const editLabel = document.querySelector("#settings-edit-label");
   const editIcon = document.querySelector("#settings-edit-icon");
+  const phoneEdit = document.querySelector("#settings-phone-edit");
   const tabs = [...document.querySelectorAll("[data-settings-tab]")];
   const panels = [...document.querySelectorAll("[data-settings-panel]")];
   const saveStatus = document.querySelector("#settings-save-status");
@@ -52,10 +53,17 @@ window.initializePortalSettings = () => {
 
   function setEditing(value) {
     editing = value;
-    accountInputs.forEach((input) => { input.readOnly = !value; });
+    accountInputs.forEach((input) => {
+      if (input.tagName === "SELECT") input.disabled = !value;
+      else input.readOnly = !value;
+    });
     editButton.setAttribute("aria-pressed", String(value));
     editLabel.textContent = value ? "Done" : "Edit Info";
     editIcon.setAttribute("href", value ? "#icon-check" : "#icon-pencil");
+    phoneEdit.setAttribute("aria-pressed", String(value));
+    phoneEdit.setAttribute("aria-label", value ? "Save phone number" : "Edit phone number");
+    phoneEdit.title = value ? "Save phone number" : "Edit phone number";
+    phoneEdit.querySelector("use").setAttribute("href", value ? "#icon-check" : "#icon-pencil");
     resizeProgram();
   }
 
@@ -87,6 +95,17 @@ window.initializePortalSettings = () => {
       accountInputs[0].focus();
     }
   });
+  phoneEdit.addEventListener("click", () => {
+    if (!account) return;
+    if (editing) {
+      saveAccountEdits(true);
+      if (!editing) phoneEdit.focus();
+    } else {
+      renderAccount();
+      setEditing(true);
+      accountForm.elements.phoneNumber.focus();
+    }
+  });
   accountInputs.forEach((input) => {
     input.addEventListener("input", () => {
       if (!editing) return;
@@ -98,6 +117,7 @@ window.initializePortalSettings = () => {
     });
     input.addEventListener("change", () => saveAccountEdits());
   });
+  window.attachPortalPhoneInput(accountForm.elements.phoneNumber, message => setStatus(message, true));
   accountForm.addEventListener("submit", (event) => {
     event.preventDefault();
     saveAccountEdits(true);

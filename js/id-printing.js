@@ -39,6 +39,8 @@ window.initializeIdPrinting = () => {
   let savedAt = null;
   let hasDraft = false;
   let submitting = false;
+  const fullSlots = new Set();
+  const fullSlotMessage = "The selected appointment time slot has reached its maximum booking capacity. Kindly select another available time slot to proceed.";
   let lastProfile = {};
   let previousSemester = "";
   let pendingAccountNumber = null;
@@ -78,12 +80,32 @@ window.initializeIdPrinting = () => {
     return { end, label: `${formatTime(value)} – ${formatTime(end)}` };
   }
 
+  function updateSlotState() {
+    const range = timeRange();
+    const full = Boolean(dateField.value && range && (
+      fullSlots.has(`${dateField.value}T${startTimeField.value}`)
+      || window.PortalAppointmentTimePicker?.isUnavailable(dateField.value, startTimeField.value)
+      || window.PortalAppointmentService?.availability(dateField.value, startTimeField.value, range.end).remaining === 0
+    ));
+    submitButton.disabled = submitting || confirmation.open || full;
+    nextButton.disabled = submitting || (currentStep === 2 && full);
+    if (full) {
+      errorMessage.textContent = fullSlotMessage;
+      errorMessage.hidden = false;
+    } else if (errorMessage.textContent === fullSlotMessage) {
+      errorMessage.textContent = "";
+      errorMessage.hidden = true;
+    }
+    return full;
+  }
+
   function updateSchedule() {
     dateField.min = localDateString();
     const range = timeRange();
     endTimeField.value = range ? formatTime(range.end) : "";
     timeRangeLabel.textContent = range ? `${range.label} · 1 hour` : "Available hours: 8:00 AM–5:00 PM. The last appointment starts at 4:00 PM. 12:00 PM–1:00 PM is unavailable.";
     timeRangeLabel.classList.toggle("has-time", Boolean(range));
+    updateSlotState();
   }
 
   function requestDetails() {
@@ -152,6 +174,7 @@ window.initializeIdPrinting = () => {
     errorMessage.hidden = true;
     errorMessage.textContent = "";
     consent.removeAttribute("aria-invalid");
+    updateSlotState();
   }
 
   function showSavedTime() {
@@ -271,6 +294,7 @@ window.initializeIdPrinting = () => {
 
   function goToStep(step) {
     if (!account || submitting || step < 1 || step > 3) return;
+    if (step === 3 && step > currentStep && updateSlotState()) return;
     if (step > currentStep && !validateThrough(step - 1)) return;
     showStep(step, true);
   }
@@ -324,7 +348,7 @@ window.initializeIdPrinting = () => {
             if (draft.version === 1 && value === undefined && !legacyNames.has(input.name)) return true;
             return typeof value === "string" && value.length <= limits[input.name];
           })) {
-          fields.forEach((input) => { if (typeof draft.fields[input.name] === "string") setValue(input, draft.fields[input.name]); });
+          fields.forEach((input) => { if (!["fullName", "program"].includes(input.name) && typeof draft.fields[input.name] === "string") setValue(input, draft.fields[input.name]); });
           previousSemester = form.elements.semester.value;
           step = draft.step;
           if (step > 1 && validatePanel(1, false)) step = 1;
@@ -368,6 +392,7 @@ window.initializeIdPrinting = () => {
   });
 
   function validateSubmission() {
+    if (updateSlotState()) return false;
     if (!validateThrough(2)) return false;
     if (!consent.checked) {
       if (confirmation.open) confirmation.close("invalid");
@@ -400,8 +425,8 @@ window.initializeIdPrinting = () => {
     confirmYes.disabled = false;
     confirmNo.disabled = false;
     if (!submitting) {
-      submitButton.disabled = false;
-      if (account && !view.hidden && currentStep === 3) submitButton.focus();
+      updateSlotState();
+      if (!submitButton.disabled && account && !view.hidden && currentStep === 3) submitButton.focus();
     }
   });
 
@@ -420,9 +445,16 @@ window.initializeIdPrinting = () => {
       );
     } catch (error) {
       submitting = false;
-      submitButton.disabled = false;
+      const slotFull = /time slot is already full/i.test(error.message);
+      if (slotFull) {
+        fullSlots.add(`${dateField.value}T${startTimeField.value}`);
+        window.PortalAppointmentTimePicker?.markUnavailable(dateField.value, startTimeField.value);
+      }
       confirmation.close("error");
-      errorMessage.textContent = "Request was not saved to Supabase: " + error.message;
+      updateSlotState();
+      errorMessage.textContent = slotFull
+        ? fullSlotMessage
+        : "Your request could not be submitted. Please try again.";
       errorMessage.hidden = false;
       return;
     }
@@ -430,7 +462,7 @@ window.initializeIdPrinting = () => {
       submitting = false;
       submitButton.disabled = false;
       confirmation.close("error");
-      errorMessage.textContent = "Supabase did not confirm your request. Please sign in and try again.";
+      errorMessage.textContent = "Your request could not be confirmed. Please sign in and try again.";
       errorMessage.hidden = false;
       return;
     }
@@ -485,6 +517,7 @@ window.initializeIdPrinting = () => {
       showSavedTime();
     } else if (saveTimer !== undefined) saveDraft();
   });
+  document.addEventListener("portal:appointmentschanged", updateSlotState);
   document.addEventListener("portal:beforelogout", () => { if (saveTimer !== undefined) saveDraft(); });
   document.addEventListener("portal:logout", () => loadAccount(profile.snapshot()));
   window.addEventListener("resize", resizeProgram);

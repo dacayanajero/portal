@@ -46,9 +46,16 @@
       throw error;
     }
   }
-  async function signUpStudent({ email, password, accountNumber, fullName, college, program } = {}) {
+  async function signUpStudent({ email, phoneNumber, password, accountNumber, fullName, college, program } = {}) {
     const loginEmail = String(email || "").trim().toLowerCase();
     const number = String(accountNumber || "").trim();
+    if (number && !/^[0-9-]+$/.test(number)) {
+      throw new Error("Student number must contain numbers and hyphens (-) only.");
+    }
+    const phone = String(phoneNumber || "").trim();
+    if (phone && !/^09\d{9}$/.test(phone)) {
+      throw new Error("Please enter a valid phone number with 11 digits starting with 09, or leave it blank.");
+    }
     if (!loginEmail.includes("@") || number.length < 3 || number.length > 30 || !fullName?.trim()) {
       throw new Error("Enter a real email, account number (3–30 characters), and full name.");
     }
@@ -63,6 +70,7 @@
           account_number: number,
           full_name: fullName.trim(),
           contact_email: loginEmail,
+          phone_number: phone,
           college: String(college || "").trim(),
           program: String(program || "").trim(),
         },

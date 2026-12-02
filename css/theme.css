@@ -86,7 +86,8 @@ html[data-theme="dark"] .settings-menu { background: #253b5c; }
 html[data-theme="dark"] .settings-tab { border-color: #5c7597; background: #2d4566; color: var(--theme-text); box-shadow: none; }
 html[data-theme="dark"] .settings-tab:hover { background: #375579; }
 html[data-theme="dark"] .settings-tab[aria-selected="true"] { background: #17539a; color: #ffcf37; }
-html[data-theme="dark"] .settings-field :is(input, textarea) { color: var(--theme-text); }
+html[data-theme="dark"] .settings-field :is(input, textarea, select) { color: var(--theme-text); }
+html[data-theme="dark"] .settings-field select:enabled { border-color: var(--theme-line); background: var(--theme-surface); }
 html[data-theme="dark"] .settings-field :is(input, textarea)::placeholder { color: var(--theme-muted); }
 html[data-theme="dark"] .settings-field :is(input, textarea):not([readonly]),
 html[data-theme="dark"] .settings-form-field input { border-color: #6c8db8; background: var(--theme-field); color: var(--theme-text); }
