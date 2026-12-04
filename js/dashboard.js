@@ -440,11 +440,24 @@ window.initializePortalDashboard = () => {
   document.querySelector("#logout-button").addEventListener("click", () => logOutStudent());
   document.addEventListener("portal:sessioninvalidated", (event) => { if (activeAccount && event.detail.role === "student" && !accounts.isSessionValid(activeAccount, false)) logOutStudent(true, event.detail.message); });
 
+  const requestPurpose = document.querySelector("#request-purpose");
+  const requestOtherPurpose = document.querySelector("#request-other-purpose");
+  function updateRequestPurpose() {
+    const other = requestPurpose.value === "Other";
+    document.querySelector("#request-other-purpose-field").hidden = !other;
+    requestOtherPurpose.disabled = !other;
+    requestOtherPurpose.required = other;
+    requestOtherPurpose.setCustomValidity("");
+  }
+  requestPurpose.addEventListener("change", updateRequestPurpose);
+  requestOtherPurpose.addEventListener("input", () => requestOtherPurpose.setCustomValidity(""));
+
   document.querySelectorAll("[data-request]").forEach((button) => {
     button.addEventListener("click", () => {
       selectedDocument = button.dataset.request;
       document.querySelector("#request-dialog-title").textContent = `Request ${selectedDocument}`;
       document.querySelector("#document-request-form").reset();
+      updateRequestPurpose();
       requestDialog.showModal();
     });
   });
@@ -984,7 +997,13 @@ window.initializePortalDashboard = () => {
     if (button?.disabled) return;
     if (button) button.disabled = true;
     try {
-      const request = await createRequest({ document: selectedDocument, purpose: document.querySelector("#request-purpose").value });
+      const purpose = requestPurpose.value === "Other" ? requestOtherPurpose.value.trim() : requestPurpose.value;
+      if (requestPurpose.value === "Other" && !purpose) {
+        requestOtherPurpose.setCustomValidity("Please specify your purpose of request.");
+        requestOtherPurpose.reportValidity();
+        return;
+      }
+      const request = await createRequest({ document: selectedDocument, purpose });
       if (request) requestDialog.close();
     } catch (error) {
       setRequestFeedback(error.message, true);

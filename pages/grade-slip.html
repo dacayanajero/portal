@@ -40,6 +40,7 @@
         </div>
         <details class="grade-slip-request-options"><summary>Additional request details</summary><div class="grade-slip-fields">
           <div class="grade-slip-field"><label for="grade-slip-purpose">Purpose of Request</label><select id="grade-slip-purpose" name="purpose" data-grade-field><option selected>Personal copy</option><option>Enrollment</option><option>Scholarship application</option><option>Employment</option><option>Other</option></select></div>
+          <div class="grade-slip-field" id="grade-slip-other-purpose-field" hidden><label for="grade-slip-other-purpose">Please specify your purpose</label><textarea id="grade-slip-other-purpose" name="otherPurpose" rows="3" maxlength="80" placeholder="Enter your purpose of request." data-grade-field disabled aria-describedby="grade-slip-error"></textarea></div>
           <div class="grade-slip-field"><label for="grade-slip-copies">Number of Copies</label><input id="grade-slip-copies" name="copies" type="number" min="1" max="10" step="1" value="1" required data-grade-field aria-describedby="grade-slip-copies-hint grade-slip-error"><small id="grade-slip-copies-hint">Choose 1–10 copies.</small></div>
           <div class="grade-slip-field grade-slip-field-wide"><label for="grade-slip-notes">Additional Notes <span>(optional)</span></label><textarea id="grade-slip-notes" name="notes" rows="3" maxlength="500" placeholder="Add any details about your request." data-grade-field></textarea></div>
         </div></details>

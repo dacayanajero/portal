@@ -32,7 +32,7 @@ window.initializeRegistrationForm = () => {
   const personalNames = ["fullName", "program", "yearLevel", "semester"];
   const programField = view.querySelector("#registration-program");
   const scheduleNames = new Set(["appointmentDate", "appointmentStart"]);
-  const limits = { fullName: 100, program: 100, yearLevel: 30, semester: 40, academicYear: 9, requestedSemester: 40, appointmentDate: 10, appointmentStart: 5, purpose: 80, copies: 2, notes: 500 };
+  const limits = { fullName: 100, program: 100, yearLevel: 30, semester: 40, academicYear: 9, requestedSemester: 40, appointmentDate: 10, appointmentStart: 5, purpose: 80, otherPurpose: 80, copies: 2, notes: 500 };
   let account = null;
   let storageKey = "";
   let currentStep = 1;
@@ -91,6 +91,7 @@ window.initializeRegistrationForm = () => {
   }
 
   function updateSchedule() {
+    updatePurpose();
     dateField.min = localDateString();
     const range = timeRange();
     endTimeField.value = range ? formatTime(range.end) : "";
@@ -100,6 +101,8 @@ window.initializeRegistrationForm = () => {
 
   function requestDetails() {
     const data = values(true);
+    if (data.purpose === "Other") data.purpose = data.otherPurpose;
+    else delete data.otherPurpose;
     const date = parseDate(data.appointmentDate);
     const range = timeRange();
     return { ...data, appointmentDateLabel: date?.toLocaleDateString(undefined, { month: "long", day: "numeric", year: "numeric" }) || "", appointmentEnd: range?.end || "", appointmentTimeRange: range?.label || "" };
@@ -154,6 +157,17 @@ window.initializeRegistrationForm = () => {
     input.setCustomValidity("");
     input.removeAttribute("aria-invalid");
   }
+
+  function updatePurpose() {
+    const other = form.elements.purpose.value === "Other";
+    const input = form.elements.otherPurpose;
+    document.querySelector("#registration-other-purpose-field").hidden = !other;
+    input.disabled = !other;
+    input.required = other;
+    input.setCustomValidity("");
+    input.removeAttribute("aria-invalid");
+  }
+  form.elements.purpose.addEventListener("change", updatePurpose);
 
   function clearErrors() {
     errorMessage.hidden = true;
@@ -327,6 +341,7 @@ window.initializeRegistrationForm = () => {
           && Number.isFinite(draft.updatedAt) && draft.updatedAt > 0
           && fields.every((input) => {
             const value = draft.fields?.[input.name];
+            if (input.name === "otherPurpose" && value === undefined) return true;
             if (draft.version === 1 && scheduleNames.has(input.name) && value === undefined) return true;
             return typeof value === "string" && value.length <= limits[input.name];
           })) {

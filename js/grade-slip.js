@@ -30,7 +30,7 @@ window.initializeGradeSlip = () => {
   const completeTime = document.querySelector("#grade-slip-complete-time");
   const completeReference = document.querySelector("#grade-slip-complete-reference");
   const personalNames = ["fullName", "program", "yearLevel", "semester"];
-  const limits = { fullName: 100, program: 100, yearLevel: 30, semester: 40, academicYear: 9, requestedSemester: 40, appointmentDate: 10, appointmentStart: 5, purpose: 80, copies: 2, notes: 500 };
+  const limits = { fullName: 100, program: 100, yearLevel: 30, semester: 40, academicYear: 9, requestedSemester: 40, appointmentDate: 10, appointmentStart: 5, purpose: 80, otherPurpose: 80, copies: 2, notes: 500 };
   const legacyNames = new Set(["fullName", "program", "yearLevel", "semester", "academicYear", "purpose", "copies", "notes"]);
   let account = null;
   let storageKey = "";
@@ -79,6 +79,7 @@ window.initializeGradeSlip = () => {
   }
 
   function updateSchedule() {
+    updatePurpose();
     dateField.min = localDateString();
     const range = timeRange();
     endTimeField.value = range ? `${formatTime(range.end)}${range.nextDay ? " (next day)" : ""}` : "";
@@ -88,6 +89,8 @@ window.initializeGradeSlip = () => {
 
   function requestDetails() {
     const data = values(true);
+    if (data.purpose === "Other") data.purpose = data.otherPurpose;
+    else delete data.otherPurpose;
     const range = timeRange();
     return { ...data, appointmentDateLabel: formatDate(data.appointmentDate), appointmentEnd: range?.end || "", appointmentEndNextDay: range?.nextDay || false, appointmentTimeRange: range?.label || "" };
   }
@@ -157,6 +160,17 @@ window.initializeGradeSlip = () => {
     input.value = value;
     if (input.name === "purpose" && !input.value) input.value = "Personal copy";
   }
+
+  function updatePurpose() {
+    const other = form.elements.purpose.value === "Other";
+    const input = form.elements.otherPurpose;
+    document.querySelector("#grade-slip-other-purpose-field").hidden = !other;
+    input.disabled = !other;
+    input.required = other;
+    input.setCustomValidity("");
+    input.removeAttribute("aria-invalid");
+  }
+  form.elements.purpose.addEventListener("change", updatePurpose);
 
   function clearErrors() {
     errorMessage.hidden = true;
@@ -335,6 +349,7 @@ window.initializeGradeSlip = () => {
           && Number.isFinite(draft.updatedAt) && draft.updatedAt > 0
           && fields.every((input) => {
             const value = draft.fields?.[input.name];
+            if (input.name === "otherPurpose" && value === undefined) return true;
             if (draft.version === 1 && value === undefined && !legacyNames.has(input.name)) return true;
             return typeof value === "string" && value.length <= limits[input.name];
           })) {
