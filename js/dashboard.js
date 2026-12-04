@@ -1094,6 +1094,97 @@ window.initializePortalDashboard = () => {
   });
 
   let assistantTurn = 0;
+  const history = window.PortalAssistantHistory;
+  let historyTurn = 0;
+  let historyControls;
+  function clearHistoryUI() {
+    historyTurn++;
+    if (!historyControls) return;
+    historyControls.list.replaceChildren();
+    historyControls.transcript.replaceChildren();
+    historyControls.status.textContent = "";
+    historyControls.input.value = "";
+    historyControls.setBusy(false);
+  }
+  if (history && assistantDialog) {
+    const body = assistantDialog.querySelector(".modal-body");
+    const panel = document.createElement("section");
+    panel.setAttribute("aria-label","Saved assistant conversations");
+    panel.innerHTML = '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px"><button type="button" class="secondary-button" data-chat-new>New chat</button><button type="button" class="secondary-button" data-chat-delete>Delete chat</button><button type="button" class="secondary-button" data-chat-refresh>Refresh history</button></div><label>Saved conversations <select data-chat-list style="max-width:100%"></select></label><div data-chat-transcript role="log" aria-label="Conversation messages" style="max-height:240px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;margin:12px 0"></div><form data-chat-form style="display:flex;gap:8px;flex-wrap:wrap"><input data-chat-input aria-label="Ask a follow-up question" maxlength="2000" placeholder="Ask a question…" required style="flex:1;min-width:160px"><button class="primary-button" type="submit">Send</button></form><p data-chat-status role="status"></p><small>Chats are saved to your account. Avoid entering passwords or unnecessary personal information. Saved answers may be outdated.</small>';
+    body.prepend(panel);
+    const find = name => panel.querySelector("[data-chat-"+name+"]");
+    const list = find("list"), transcript = find("transcript"), status = find("status"), input = find("input");
+    const setBusy = value => {
+      for (const el of panel.querySelectorAll("button,select,input")) el.disabled = value;
+      if (!value) find("delete").disabled = !history.active();
+    };
+    historyControls = {list,transcript,status,input,setBusy};
+    function append(role,content) {
+      const p = document.createElement("p");
+      p.textContent = (role === "user" ? "You: " : "Assistant: ") + content;
+      transcript.append(p); transcript.scrollTop = transcript.scrollHeight;
+    }
+    function clearAnswer() {
+      assistantTurn++;
+      document.querySelector("#assistant-question-text").textContent = "";
+      document.querySelector("#assistant-answer").textContent = "";
+      assistantRoute = "services";
+      document.querySelector("#assistant-services").textContent = "Explore services";
+    }
+    async function refreshList() {
+      const rows = await history.list();
+      list.replaceChildren(new Option("Select a saved chat",""));
+      for (const row of rows) list.add(new Option(row.title,row.id));
+      list.value = history.active() || "";
+    }
+    async function action(fn) {
+      if (!history.available() || history.busy()) return;
+      const stamp = ++historyTurn, owner = activeAccount?.accountNumber;
+      const valid = () => stamp === historyTurn && activeAccount?.accountNumber === owner && accounts.isSessionValid(activeAccount);
+      setBusy(true); status.textContent = "";
+      try { await fn(valid); }
+      catch (error) { if (valid()) status.textContent = error.message; }
+      finally { if (valid()) setBusy(false); }
+    }
+    find("refresh").addEventListener("click",()=>action(async valid=>{await refreshList();}));
+    find("new").addEventListener("click",()=>action(async valid=>{
+      history.newChat(); clearAnswer(); transcript.replaceChildren(); input.value="";
+      await refreshList();
+    }));
+    find("delete").addEventListener("click",()=>{
+      const id = history.active();
+      if (!id || !window.confirm("Permanently delete this conversation and its messages?")) return;
+      action(async valid=>{
+        await history.remove(id); if (!valid()) return;
+        clearAnswer(); transcript.replaceChildren(); await refreshList();
+      });
+    });
+    list.addEventListener("change",()=>{
+      const id = list.value;
+      if (!id) return;
+      action(async valid=>{
+        const rows = await history.open(id);
+        if (!valid()) return;
+        clearAnswer(); transcript.replaceChildren();
+        for (const row of rows) append(row.role,row.content);
+      });
+    });
+    find("form").addEventListener("submit",event=>{
+      event.preventDefault();
+      const query = input.value.trim();
+      if (!query || history.busy()) return;
+      input.value = ""; askAssistant(query);
+    });
+    historyControls.refresh = refreshList;
+    historyControls.append = append;
+    for (const event of ["portal:login","portal:beforelogout","portal:logout","portal:sessioninvalidated"]) {
+      document.addEventListener(event,()=>{
+        clearHistoryUI(); clearAnswer();
+        if (assistantDialog.open) assistantDialog.close();
+      });
+    }
+  }
+
   let assistantRoute = "services";
   function assistantAnswer(question) {
     return window.PortalAIService.interpret(question).answer;
@@ -1101,6 +1192,7 @@ window.initializePortalDashboard = () => {
   function askAssistant(question) {
     const query = String(question || "").trim();
     if (!query || activeAccount?.role !== "student" || !accounts.isSessionValid(activeAccount)) return;
+    if (history?.busy()) return;
     const turn = ++assistantTurn;
     const owner = activeAccount.accountNumber;
     const questionText = document.querySelector("#assistant-question-text");
@@ -1117,13 +1209,30 @@ window.initializePortalDashboard = () => {
     render(initial);
     if (["request_status", "appointment_status"].includes(initial.intent)) answerText.textContent = "Checking your records…";
     if (!assistantDialog.open) assistantDialog.showModal();
-    window.PortalAIService.respond(query).then(result => {
-      if (turn === assistantTurn && assistantDialog.open && activeAccount?.role === "student" && activeAccount.accountNumber === owner && accounts.isSessionValid(activeAccount)) render(result);
+    const useHistory = historyControls && history.available();
+    if (useHistory) { historyControls.setBusy(true); historyControls.status.textContent = "Saving conversation…"; }
+    window.PortalAIService.respond(query).then(async result => {
+      if (turn === assistantTurn && assistantDialog.open && activeAccount?.role === "student" && activeAccount.accountNumber === owner && accounts.isSessionValid(activeAccount)) {
+        render(result);
+        if (useHistory) {
+          historyControls.append("user",query); historyControls.append("assistant",result.answer);
+          historyControls.status.textContent = result.historyWarning || "";
+          try { await historyControls.refresh(); } catch { if (turn === assistantTurn) historyControls.status.textContent = "Could not refresh saved conversations."; }
+        }
+      }
     }).catch(() => {
       if (turn === assistantTurn && assistantDialog.open && activeAccount?.accountNumber === owner && accounts.isSessionValid(activeAccount)) answerText.textContent = "The assistant is unavailable. Please open the relevant service or Help.";
-    });
+    }).finally(() => { if (useHistory && activeAccount?.accountNumber === owner && accounts.isSessionValid(activeAccount)) historyControls.setBusy(false); });
   }
   assistantDialog.addEventListener("close", () => { if (!assistantDialog.open) assistantTurn++; });
+  document.querySelector("#assistant-history-open")?.addEventListener("click", async () => {
+    if (!historyControls || !history.available() || history.busy()) return;
+    if (!assistantDialog.open) assistantDialog.showModal();
+    const stamp = historyTurn;
+    historyControls.setBusy(true);
+    try { await historyControls.refresh(); } catch (error) { if (stamp === historyTurn) historyControls.status.textContent = error.message; }
+    finally { if (stamp === historyTurn) historyControls.setBusy(false); }
+  });
 
   document.querySelector("#assistant-search").addEventListener("submit", (event) => {
     event.preventDefault();
