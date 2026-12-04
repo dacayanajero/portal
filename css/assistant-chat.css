@@ -105,3 +105,61 @@ html[data-theme="dark"] #assistant-dialog {
   #assistant-dialog .chat-tool { padding: 5px 9px; }
   #assistant-dialog .modal-footer { padding: 8px 10px; }
 }
+
+
+/* Shared floating student chat, modeled after the compact registration assistant. */
+.student-assistant-launcher {
+  position: fixed; inset: auto 20px 18px auto; z-index: 1050;
+  display: inline-flex; align-items: center; gap: 9px; min-height: 46px;
+  padding: 5px 15px 5px 9px; border: 1px solid #b8cde3; border-radius: 14px;
+  background: var(--surface, #fff); color: var(--navy, #142d76);
+  box-shadow: 0 5px 20px #173b7026; font-size: 12px; font-weight: 700;
+}
+.student-assistant-launcher img { object-fit: contain; }
+.student-assistant-launcher:focus-visible { outline: 3px solid #7299d1; outline-offset: 2px; }
+.student-assistant-launcher[aria-expanded="true"] { border-color: #2255af; }
+#assistant-dialog {
+  --chat-header: #f2f6fb; --chat-user: #142d76; --chat-bot: #f2f6fb;
+  position: fixed; inset: auto 20px 76px auto; margin: 0; z-index: 1051;
+  width: min(370px, calc(100vw - 40px)); height: min(530px, calc(100svh - 96px));
+  max-height: calc(100svh - 96px); border-radius: 16px; box-shadow: 0 14px 48px #102a5540;
+}
+#assistant-dialog .academic-chat-header { padding: 9px 12px; color: var(--chat-ink); border-bottom: 1px solid var(--chat-line); }
+#assistant-dialog .academic-chat-brand { gap: 8px; }
+#assistant-dialog .academic-chat-brand img { width: 30px; height: 34px; }
+#assistant-dialog .modal-title { color: var(--chat-ink); font-size: .92rem; letter-spacing: .025em; }
+#assistant-dialog .academic-chat-subtitle { display: none; }
+#assistant-dialog .dialog-close { color: var(--chat-ink); }
+#assistant-dialog .dialog-close:hover { background: #7299d126; }
+#assistant-dialog.has-academic-chat .modal-body { flex: 1; overflow: hidden; padding: 8px 10px; }
+#assistant-dialog .academic-chat { gap: 7px; }
+#assistant-dialog .academic-chat-options { flex: 0 0 auto; font-size: .75rem; }
+#assistant-dialog .academic-chat-options summary { color: var(--chat-muted); cursor: pointer; padding: 3px; font-weight: 600; }
+#assistant-dialog .academic-chat-options[open] .academic-chat-toolbar { margin: 5px 0; }
+#assistant-dialog .academic-chat-options .chat-tool { min-height: 28px; padding: 4px 8px; font-size: .72rem; }
+#assistant-dialog .academic-chat-history { font-size: .72rem; gap: 5px; }
+#assistant-dialog .academic-chat-thread { flex: 1 1 0; height: auto; min-height: 0; padding: 4px 0; gap: 8px; border: 0; border-radius: 0; background: transparent; }
+#assistant-dialog .academic-chat-avatar { display: none; }
+#assistant-dialog .academic-chat-bubble { max-width: 100%; padding: 9px 11px; border-radius: 11px; font-size: .82rem; line-height: 1.45; }
+#assistant-dialog .is-user .academic-chat-bubble { border-bottom-right-radius: 11px; }
+#assistant-dialog .is-assistant .academic-chat-bubble { border: 1px solid #bfd0e5; border-radius: 11px; }
+#assistant-dialog .academic-chat-composer { border: 1px solid #b9cce5; border-radius: 13px; padding: 4px 5px 4px 9px; }
+#assistant-dialog .academic-chat-composer:focus-within { outline: 2px solid #2255af; outline-offset: 1px; }
+#assistant-dialog .academic-chat-composer input { border: 0; border-radius: 0; min-height: 34px; padding: 4px; font-size: .82rem; }
+#assistant-dialog .academic-chat-composer input:focus { outline: none; }
+#assistant-dialog .academic-chat-send { width: 34px; height: 34px; flex-basis: 34px; background: var(--chat-user); color: white; }
+#assistant-dialog .academic-chat-send svg { width: 17px; height: 17px; }
+#assistant-dialog .academic-chat-note { font-size: .63rem; }
+#assistant-dialog .modal-footer { padding: 5px 10px 8px; }
+#assistant-dialog .modal-footer button { min-height: 28px; font-size: .72rem; padding: 4px 10px; }
+.registration-assistant.registration-assistant-shortcut { height: auto; padding-bottom: 14px; }
+.registration-assistant-shortcut p { margin: 12px 14px; font-size: .85rem; }
+.registration-assistant-shortcut .primary-button { align-self: flex-start; margin: 0 14px; }
+html[data-theme="dark"] #assistant-dialog { --chat-header: var(--theme-raised, #21344f); --chat-user: #295da5; --chat-bot: var(--theme-raised, #21344f); }
+html[data-theme="dark"] #assistant-dialog .is-assistant .academic-chat-bubble { border-color: var(--chat-line); }
+html[data-theme="dark"] .student-assistant-launcher { background: var(--theme-surface); border-color: var(--theme-line); color: var(--theme-text); }
+@media(max-width: 520px) {
+  .student-assistant-launcher { right: 10px; bottom: 10px; }
+  #assistant-dialog { right: 10px; bottom: 66px; width: calc(100vw - 20px); height: min(530px, calc(100svh - 82px)); max-height: calc(100svh - 82px); }
+  #assistant-dialog .academic-chat-composer input { font-size: 16px; }
+}
