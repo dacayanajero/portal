@@ -1203,7 +1203,12 @@ window.initializePortalDashboard = () => {
   function askAssistant(question) {
     const query = String(question || "").trim();
     if (!query || activeAccount?.role !== "student" || !accounts.isSessionValid(activeAccount)) return;
-    if (history?.busy()) return;
+    // Open synchronously from the user's click, before any NLP or history work.
+    if (!assistantDialog.open) assistantDialog.showModal();
+    if (history?.busy()) {
+      if (historyControls) historyControls.status.textContent = "The assistant is finishing another action. You can ask again when it finishes.";
+      return;
+    }
     const turn = ++assistantTurn;
     const owner = activeAccount.accountNumber;
     const questionText = document.querySelector("#assistant-question-text");
@@ -1216,14 +1221,22 @@ window.initializePortalDashboard = () => {
       action.textContent = result.label;
     }
     questionText.textContent = query;
-    const initial = window.PortalAIService.interpret(query);
-    render(initial);
-    if (["request_status", "appointment_status"].includes(initial.intent)) answerText.textContent = "Checking your records…";
-    if (!assistantDialog.open) assistantDialog.showModal();
+    answerText.textContent = "Thinking…";
+    try {
+      const initial = window.PortalAIService.interpret(query);
+      render(initial);
+      if (["request_status", "appointment_status"].includes(initial.intent)) answerText.textContent = "Checking your records…";
+    } catch (error) {
+      // An unavailable NLP module must never prevent the dialog from appearing.
+      assistantRoute = "help";
+      action.textContent = "Open Help";
+      answerText.textContent = "The assistant is temporarily unavailable. Please try again or open Help.";
+      return;
+    }
     const useHistory = historyControls && history.available();
     const historyStamp = historyTurn;
     if (useHistory) { historyControls.setBusy(true); historyControls.status.textContent = "Saving conversation…"; }
-    window.PortalAIService.respond(query).then(async result => {
+    Promise.resolve().then(() => window.PortalAIService.respond(query)).then(async result => {
       if (turn === assistantTurn && assistantDialog.open && activeAccount?.role === "student" && activeAccount.accountNumber === owner && accounts.isSessionValid(activeAccount)) {
         render(result);
         if (useHistory) {
@@ -1238,8 +1251,16 @@ window.initializePortalDashboard = () => {
   }
   assistantDialog.addEventListener("close", () => { if (!assistantDialog.open) assistantTurn++; });
   document.querySelector("#assistant-history-open")?.addEventListener("click", async () => {
-    if (!historyControls || !history.available() || history.busy()) return;
+    if (activeAccount?.role !== "student" || !accounts.isSessionValid(activeAccount)) return;
     if (!assistantDialog.open) assistantDialog.showModal();
+    if (!historyControls) {
+      document.querySelector("#assistant-answer").textContent = "Saved chat history is unavailable. You can still ask a question from the dashboard.";
+      return;
+    }
+    if (!history.available() || history.busy()) {
+      historyControls.status.textContent = "Chat history is temporarily unavailable. Please try again.";
+      return;
+    }
     const stamp = historyTurn;
     historyControls.setBusy(true);
     try { await historyControls.sync(); } catch (error) { if (stamp === historyTurn) historyControls.status.textContent = error.message; }
@@ -1250,8 +1271,12 @@ window.initializePortalDashboard = () => {
     event.preventDefault();
     askAssistant(document.querySelector("#assistant-question").value);
   });
-  document.querySelectorAll("[data-assistant]").forEach((button) => {
-    button.addEventListener("click", () => askAssistant(button.dataset.assistant));
+  // Delegate to the mounted document so shortcuts also work after views change.
+  document.addEventListener("click", (event) => {
+    const button = event.target.closest?.("[data-assistant]");
+    if (!button || button.disabled) return;
+    event.preventDefault();
+    askAssistant(button.dataset.assistant);
   });
   document.querySelector("#assistant-services").addEventListener("click", () => {
     assistantDialog.close();
