@@ -78,14 +78,10 @@
       <p class="grade-slip-review-disclaimer" id="registration-review-disclaimer" hidden>DISCLAIMER: Please ensure that you arrive and attend at the exact scheduled time. Punctuality is strictly required.</p>
     </form>
 
-    <aside class="registration-assistant" aria-labelledby="registration-assistant-title">
+    <aside class="registration-assistant registration-assistant-shortcut" aria-labelledby="registration-assistant-title">
       <header class="registration-assistant-header"><img src="assets/images/assistant.svg" alt="" width="42" height="42"><h3 id="registration-assistant-title">RTU AI ASSISTANT</h3></header>
-      <div class="registration-chat" id="registration-chat" role="log" aria-label="Academic assistant conversation" aria-live="polite" aria-relevant="additions" tabindex="0"></div>
-      <form class="registration-composer" id="registration-assistant-form">
-        <label class="visually-hidden" for="registration-question">Ask the academic assistant</label>
-        <input id="registration-question" name="question" type="text" maxlength="500" placeholder="Type your message here..." autocomplete="off" required>
-        <button type="submit" aria-label="Send message"><svg class="portal-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 11 18-8-8 18-2-8Z M11 13 21 3"/></svg></button>
-      </form>
+      <p>Need help with your registration form? Continue your conversation in the shared academic assistant.</p>
+      <button class="primary-button" type="button" data-assistant-open>Open chat</button>
     </aside>
   </div>
 
