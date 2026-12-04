@@ -1,6 +1,35 @@
 "use strict";
 
+window.initializePortalLoginLayout = () => {
+  if (!window.matchMedia || !window.ResizeObserver) return;
+  const screen = document.querySelector("#login-screen");
+  if (!screen || screen.dataset.layoutInitialized) return;
+  screen.dataset.layoutInitialized = "true";
+  const panel = screen.querySelector(".login-panel");
+  const content = screen.querySelector(".login-content");
+  const desktop = window.matchMedia("(min-width: 901px)");
+
+  function fitContent() {
+    if (!desktop.matches) {
+      content.style.removeProperty("--login-content-scale");
+      return;
+    }
+    if (!panel.clientHeight || !content.offsetHeight) return;
+    const style = getComputedStyle(panel);
+    const availableHeight = panel.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
+    content.style.setProperty("--login-content-scale", String(Math.min(1, Math.max(0, availableHeight) / content.offsetHeight)));
+    screen.scrollTop = 0;
+  }
+
+  const observer = new window.ResizeObserver(fitContent);
+  observer.observe(panel);
+  observer.observe(content);
+  desktop.addEventListener("change", fitContent);
+  fitContent();
+};
+
 window.initializePortalLogin = () => {
+  window.initializePortalLoginLayout();
   const roleButtons = [...document.querySelectorAll("[data-role]")];
   const loginForm = document.querySelector("#login-form");
   const accountInput = document.querySelector("#account-number");
