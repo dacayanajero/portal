@@ -1,5 +1,5 @@
-/* Registration Form: shared wizard card plus an inline assistant panel. */
-.registration-workspace { display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, 340px); align-items: start; gap: 20px; min-height: 0; margin: 0; padding: 0; background: none; }
+/* Registration Form: shared wizard card; chat is provided by the floating assistant. */
+.registration-workspace { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: 20px; min-height: 0; margin: 0; padding: 0; background: none; }
 .registration-card.grade-slip-card { width: 100%; min-width: 0; }
 .registration-card select { padding-right: 32px; text-overflow: ellipsis; }
 .registration-card .grade-slip-review-consent { align-items: flex-start; }
