@@ -1178,6 +1178,15 @@ window.initializePortalDashboard = () => {
       input.value = ""; askAssistant(query);
     });
     historyControls.refresh = refreshList;
+    historyControls.sync = async () => {
+      const stamp = historyTurn, id = history.active();
+      await refreshList();
+      if (stamp !== historyTurn || !id || history.active() !== id) return;
+      const rows = await history.messages(id);
+      if (stamp !== historyTurn) return;
+      transcript.replaceChildren();
+      for (const row of rows) append(row.role,row.content);
+    };
     historyControls.append = append;
     for (const event of ["portal:login","portal:beforelogout","portal:logout","portal:sessioninvalidated"]) {
       document.addEventListener(event,()=>{
@@ -1220,11 +1229,11 @@ window.initializePortalDashboard = () => {
         if (useHistory) {
           historyControls.append("user",query); historyControls.append("assistant",result.answer);
           historyControls.status.textContent = result.historyWarning || "";
-          try { await historyControls.refresh(); } catch { if (turn === assistantTurn) historyControls.status.textContent = "Could not refresh saved conversations."; }
+          try { if (result.historyWarning) await historyControls.refresh(); else await historyControls.sync(); } catch { if (turn === assistantTurn) historyControls.status.textContent = "Could not refresh saved conversations."; }
         }
       }
     }).catch(() => {
-      if (turn === assistantTurn && assistantDialog.open && activeAccount?.accountNumber === owner && accounts.isSessionValid(activeAccount)) answerText.textContent = "The assistant is unavailable. Please open the relevant service or Help.";
+      if (turn === assistantTurn && assistantDialog.open && activeAccount?.accountNumber === owner && accounts.isSessionValid(activeAccount)) { answerText.textContent = "The assistant is unavailable. Please open the relevant service or Help."; if (useHistory) historyControls.status.textContent = "Conversation could not be saved."; }
     }).finally(() => { if (useHistory && historyStamp === historyTurn && activeAccount?.accountNumber === owner && accounts.isSessionValid(activeAccount)) historyControls.setBusy(false); });
   }
   assistantDialog.addEventListener("close", () => { if (!assistantDialog.open) assistantTurn++; });
@@ -1233,7 +1242,7 @@ window.initializePortalDashboard = () => {
     if (!assistantDialog.open) assistantDialog.showModal();
     const stamp = historyTurn;
     historyControls.setBusy(true);
-    try { await historyControls.refresh(); } catch (error) { if (stamp === historyTurn) historyControls.status.textContent = error.message; }
+    try { await historyControls.sync(); } catch (error) { if (stamp === historyTurn) historyControls.status.textContent = error.message; }
     finally { if (stamp === historyTurn) historyControls.setBusy(false); }
   });
 
