@@ -5,7 +5,7 @@ const vm = require("node:vm");
 const path = require("node:path");
 const source = fs.readFileSync(path.join(__dirname,"../js/dashboard.js"),"utf8");
 const start = source.indexOf("  function askAssistant(question)");
-const end = source.indexOf('  assistantDialog.addEventListener("close"',start);
+const end = source.indexOf('  const sharedLauncher =',start);
 const css = fs.readFileSync(path.join(__dirname,"../css/assistant-chat.css"),"utf8");
 test("chat layout has distinct user and assistant bubbles, dark mode and no duplicate legacy answer",()=>{
   assert.match(css,/\.is-user \.academic-chat-bubble/);
@@ -36,11 +36,24 @@ test("offline question displays one user bubble and one final answer; removes lo
     const row={role,content,classList:{add(){}},remove(){rows.splice(rows.indexOf(row),1);}};
     rows.push(row);return row;
   }};
-  const ctx={historyControls,historyTurn:0,assistantTurn:0,assistantRoute:"services",routes:{services:"services"},activeAccount:{role:"student",accountNumber:"a"},accounts:{isSessionValid:()=>true},history:{busy:()=>false,available:()=>false},assistantDialog:{open:false,showModal(){this.open=true;}},document:{querySelector:k=>elements[k]},window:{PortalAIService:{interpret:()=>({answer:"initial",route:"services",label:"Explore services"}),respond:async()=>({answer:"final",route:"services",label:"Explore services"})}}};
+  const ctx={historyControls,historyTurn:0,assistantTurn:0,assistantRoute:"services",routes:{services:"services"},activeAccount:{role:"student",accountNumber:"a"},accounts:{isSessionValid:()=>true},history:{busy:()=>false,available:()=>false},assistantDialog:{open:false,show(){this.open=true;}},document:{querySelector:k=>elements[k]},window:{PortalAIService:{interpret:()=>({answer:"initial",route:"services",label:"Explore services"}),respond:async()=>({answer:"final",route:"services",label:"Explore services"})}}};
   vm.createContext(ctx);vm.runInContext(source.slice(start,end),ctx);
   ctx.askAssistant("Question");
   assert.deepEqual(rows.map(r=>r.content),["Question","Thinking…"]);
   await new Promise(resolve=>setImmediate(resolve));
   assert.deepEqual(rows.map(r=>r.content),["Question","final"]);
   assert.equal(historyControls.uiBusy,false);
+});
+
+test("shared chat is non-modal, survives route changes, and receives dashboard search",()=>{
+  assert.match(source,/\.portal-dialog\[open\]:not\(#assistant-dialog\)/);
+  assert.match(source,/if \(!assistantDialog\.open\) assistantDialog\.show\(\)/);
+  assert.doesNotMatch(source,/assistantDialog\.showModal\(\)/);
+  assert.match(source,/if \(askAssistant\(field\.value\)\) field\.value = ""/);
+  assert.match(source,/sharedLauncher\?\.addEventListener\("click"/);
+  const shell=fs.readFileSync(path.join(__dirname,"../components/dashboard-shell.html"),"utf8");
+  assert.match(shell,/id="student-assistant-launcher"/);
+  const registration=fs.readFileSync(path.join(__dirname,"../pages/registration-form.html"),"utf8");
+  assert.match(registration,/data-assistant-open/);
+  assert.doesNotMatch(registration,/id="registration-assistant-form"/);
 });

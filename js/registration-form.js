@@ -25,8 +25,6 @@ window.initializeRegistrationForm = () => {
   const completeReference = document.querySelector("#registration-complete-reference");
   const errorMessage = view.querySelector("#registration-error");
   const saveMessage = view.querySelector("#registration-save-message");
-  const chat = view.querySelector("#registration-chat");
-  const question = view.querySelector("#registration-question");
   const dateField = form.elements.appointmentDate;
   const startTimeField = form.elements.appointmentStart;
   const endTimeField = view.querySelector("#registration-end-time");
@@ -282,31 +280,6 @@ window.initializeRegistrationForm = () => {
     showStep(step, true);
   }
 
-  function appendMessage(message, isQuestion = false) {
-    const bubble = document.createElement("p");
-    bubble.className = `registration-bubble${isQuestion ? " is-question" : ""}`;
-    bubble.setAttribute("aria-label", isQuestion ? "You" : "Assistant");
-    bubble.textContent = message;
-    chat.append(bubble);
-    while (chat.children.length > 20) chat.firstElementChild.remove();
-    chat.scrollTop = chat.scrollHeight;
-  }
-
-  function resetChat(snapshot) {
-    chat.replaceChildren();
-    question.value = "";
-    const greeting = document.createElement("p");
-    greeting.className = "registration-bubble";
-    const name = document.createElement("strong");
-    name.dataset.registrationGreeting = "";
-    name.textContent = snapshot.values.fullName || account?.fullName || "there";
-    greeting.append("Hi ", name);
-    chat.append(greeting);
-    appendMessage("I'm your RTU AI Assistant! I can guide you through academic processes and scheduling on this website to ensure a smooth and convenient experience.");
-    appendMessage("How can I assist you today?");
-    chat.scrollTop = 0;
-  }
-
   function resetFields(snapshot) {
     form.reset();
     form.querySelectorAll("[data-registration-option]").forEach((option) => option.remove());
@@ -345,7 +318,6 @@ window.initializeRegistrationForm = () => {
     submitting = false;
     submitButton.disabled = false;
     resetFields(snapshot);
-    resetChat(snapshot);
     let step = 1;
     if (account) {
       try {
@@ -486,20 +458,7 @@ window.initializeRegistrationForm = () => {
     submitButton.disabled = false;
   });
 
-  view.querySelector("#registration-assistant-form").addEventListener("submit", (event) => {
-    event.preventDefault();
-    const query = question.value.trim();
-    if (!account || !query) return;
-    appendMessage(query, true);
-    const owner = account.accountNumber;
-    window.PortalAssistant.respond(query).then(result => {
-      if (account?.accountNumber === owner && window.PortalProfile.snapshot().account?.accountNumber === owner) { appendMessage(result.answer); if (result.historyWarning) appendMessage(result.historyWarning); }
-    }).catch(() => {
-      if (account?.accountNumber === owner) appendMessage("The assistant is unavailable. Please try again.");
-    });
-    question.value = "";
-    question.focus();
-  });
+
 
   document.addEventListener("portal:accountchange", (event) => loadAccount(event.detail));
   document.addEventListener("portal:profilechange", (event) => {
@@ -518,8 +477,6 @@ window.initializeRegistrationForm = () => {
       lastProfile[name] = value;
     });
     previousSemester = form.elements.semester.value;
-    const greeting = chat.querySelector("[data-registration-greeting]");
-    if (greeting) greeting.textContent = event.detail.values.fullName || account.fullName;
     if (changed) {
       resizeProgram();
       if (confirmation.open) confirmation.close("profilechange");
