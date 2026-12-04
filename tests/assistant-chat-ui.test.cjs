@@ -119,3 +119,27 @@ test("manually typed assistant capability questions get an introduction",()=>{
   assert.equal(nlp.classify("What is COE?").intent,"definition");
   assert.equal(nlp.classify("How can you help me request a COE?").intent,"document_request");
 });
+
+
+test("capability answer lists portal services and legacy Ask me buttons open without submitting",()=>{
+  const nlp=require("../js/portal-nlp.js");
+  const reply=nlp.classify("How can you help me?");
+  assert.match(reply.answer,/I can help you with the following:/);
+  for(const item of ["Grade Slip","Registration Form","ID Printing","TOR","COE","appointment status","announcements","portal support"])assert.ok(reply.answer.includes(item),item);
+  const start=source.indexOf('  // Delegate to the mounted document so shortcuts');
+  const end=source.indexOf('  document.querySelector("#assistant-services").addEventListener',start);
+  assert.ok(start>=0&&end>start);
+  let handler;
+  const opened=[],sent=[];
+  const ctx={document:{addEventListener(name,fn){assert.equal(name,"click");handler=fn;}},
+    openSharedAssistant(...args){opened.push(args);},askAssistant(q){sent.push(q);}};
+  vm.createContext(ctx);vm.runInContext(source.slice(start,end),ctx);
+  function click(question,attrs=[]){const button={dataset:{assistant:question},hasAttribute:a=>attrs.includes(a)};handler({target:{closest:()=>button},preventDefault(){}});}
+  click("How can you help me?");
+  click(undefined,["data-assistant-welcome"]);
+  click("What is COE?");
+  assert.equal(opened.length,2);
+  assert.equal(opened[0][1],true);
+  assert.equal(opened[1][1],true);
+  assert.deepEqual(sent,["What is COE?"]);
+});
