@@ -54,6 +54,19 @@ test("shared chat is non-modal, survives route changes, and receives dashboard s
   const shell=fs.readFileSync(path.join(__dirname,"../components/dashboard-shell.html"),"utf8");
   assert.match(shell,/id="student-assistant-launcher"/);
   const registration=fs.readFileSync(path.join(__dirname,"../pages/registration-form.html"),"utf8");
-  assert.match(registration,/data-assistant-open/);
+  assert.doesNotMatch(registration,/data-assistant-open|registration-assistant-shortcut/);
   assert.doesNotMatch(registration,/id="registration-assistant-form"/);
+});
+
+
+test("student service and settings pages use only the shared floating assistant", () => {
+  const shell = fs.readFileSync(path.join(__dirname, "../components/dashboard-shell.html"), "utf8");
+  assert.equal((shell.match(/id="student-assistant-launcher"/g) || []).length, 1);
+  for (const name of ["grade-slip", "registration-form", "id-printing", "settings"]) {
+    const page = fs.readFileSync(path.join(__dirname, "../pages", name + ".html"), "utf8");
+    assert.doesNotMatch(page, /class="settings-assistant|registration-assistant-shortcut|data-assistant-open/, name);
+    assert.doesNotMatch(page, /Questions\? Chat with me!/, name);
+  }
+  const styles = fs.readFileSync(path.join(__dirname, "../css/registration-form.css"), "utf8");
+  assert.match(styles, /\.registration-workspace \{ display: grid; grid-template-columns: minmax\(0, 1fr\);/);
 });
