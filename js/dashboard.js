@@ -17,9 +17,7 @@ window.initializePortalDashboard = () => {
   const sidebarToggle = document.querySelector("#sidebar-toggle");
   const sidebarOverlay = document.querySelector("#sidebar-overlay");
   const sidebar = document.querySelector("#dashboard-sidebar");
-  const servicesGroup = document.querySelector("#services-nav-group");
   const servicesToggle = document.querySelector("#services-toggle");
-  const servicesSubmenu = document.querySelector("#services-submenu");
   const servicePages = new Set(["services", "grade-slip", "registration-form", "id-printing"]);
   const accountDropdown = document.querySelector("#account-dropdown");
   const accountToggle = document.querySelector("#account-toggle");
@@ -242,9 +240,7 @@ window.initializePortalDashboard = () => {
     sidebarToggle.setAttribute("aria-label", label);
     sidebarToggle.title = label;
     sidebarOverlay.hidden = !mobile || !open;
-    if (!open && servicesSubmenu.contains(document.activeElement)) sidebarToggle.focus();
     sidebar.inert = !available;
-    if (!open) setServicesExpanded(false);
   }
 
   function closeNavigation() {
@@ -254,31 +250,6 @@ window.initializePortalDashboard = () => {
 
   mobileNavigation.addEventListener("change", closeNavigation);
   closeNavigation();
-
-  function setServicesExpanded(open) {
-    servicesToggle.setAttribute("aria-expanded", String(open));
-    window.PortalMotion.disclose(servicesSubmenu, open);
-  }
-
-  servicesToggle.addEventListener("click", () => {
-    if (dashboardScreen.classList.contains("sidebar-collapsed")) {
-      if (mobileNavigation.matches) mobileSidebarOpen = true;
-      else desktopSidebarOpen = true;
-      syncNavigation();
-      setServicesExpanded(true);
-      document.dispatchEvent(new Event("portal:layoutchange"));
-      return;
-    }
-    setServicesExpanded(servicesToggle.getAttribute("aria-expanded") !== "true");
-  });
-  servicesGroup.addEventListener("keydown", (event) => {
-    if (event.key === "Escape" && !servicesSubmenu.hidden) {
-      event.preventDefault();
-      event.stopPropagation();
-      setServicesExpanded(false);
-      servicesToggle.focus();
-    }
-  });
 
   function closeAccountDropdown() {
     window.PortalMotion.swap([accountOptions], null);
@@ -320,7 +291,6 @@ window.initializePortalDashboard = () => {
     });
     const inServices = servicePages.has(page);
     servicesToggle.classList.toggle("is-active", inServices);
-    setServicesExpanded(inServices);
     closeNavigation();
     closeAccountDropdown();
     document.querySelectorAll(".portal-dialog[open]:not(#assistant-dialog)").forEach((dialog) => dialog.close());
@@ -416,7 +386,6 @@ window.initializePortalDashboard = () => {
     activeAccount = null;
     setProfileEditing(false);
     dashboardScreen.hidden = true;
-    setServicesExpanded(false);
     loginScreen.hidden = false;
     selectedRequestId = "";
     activeRequestId = "";

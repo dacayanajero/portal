@@ -63,21 +63,13 @@
 .nav-icon { display: grid; place-items: center; flex: 0 0 23px; height: 25px; color: #8fa7cf; }
 .nav-icon .portal-icon { width: 23px; height: 23px; stroke-width: 1.5; }
 .nav-item.is-active .nav-icon { color: var(--dashboard-gold); }
-.services-chevron.portal-icon { width: 16px; height: 16px; margin-left: auto; transition: transform .18s; }
-.services-toggle[aria-expanded="true"] .services-chevron { transform: rotate(180deg); }
-.services-submenu { display: flex; flex-direction: column; gap: 5px; margin: 7px 0 4px 27px; padding-left: 12px; border-left: 1px solid #ffffff24; }
-.nav-subitem { display: flex; align-items: center; gap: 9px; min-height: 40px; padding: 10px 12px; border: 1px solid transparent; border-radius: 8px; color: #bfcce3; text-decoration: none; font-size: 13px; line-height: 1.4; }
-.nav-subitem::before { content: ""; flex: 0 0 5px; width: 5px; height: 5px; border-radius: 50%; background: #8fa7cf; }
-.nav-subitem:hover { background: #ffffff09; color: #fff; }
-.nav-subitem.is-active { border-color: #ffffff12; background: #ffffff14; color: #ffdc7d; font-weight: 650; box-shadow: inset 3px 0 0 var(--dashboard-gold); }
-.nav-subitem.is-active::before { background: var(--dashboard-gold); }
 .dashboard-main { min-height: calc(100svh - var(--header-height) - var(--sidebar-tools-height)); margin-top: var(--sidebar-tools-height); margin-left: var(--sidebar-width); padding: 40px 40px 56px; }
 .nav-label { white-space: nowrap; }
 .dashboard-shell.sidebar-collapsed .dashboard-sidebar { width: var(--sidebar-rail-width); padding: 4px 10px 24px; }
 .dashboard-shell.sidebar-collapsed .sidebar-tools { justify-content: center; width: var(--sidebar-rail-width); padding: 4px 10px; }
 .dashboard-shell.sidebar-collapsed .dashboard-brand { justify-content: center; flex: 0 0 var(--sidebar-rail-width); width: var(--sidebar-rail-width); padding: 12px; }
 .dashboard-shell.sidebar-collapsed .dashboard-brand img { width: 44px; height: 44px; }
-.dashboard-shell.sidebar-collapsed :is(.dashboard-brand > span, .nav-label, .services-chevron, .services-submenu) { display: none; }
+.dashboard-shell.sidebar-collapsed :is(.dashboard-brand > span, .nav-label) { display: none; }
 .dashboard-shell.sidebar-collapsed .nav-item { justify-content: center; gap: 0; padding: 11px 0; }
 .dashboard-shell.sidebar-collapsed .dashboard-main { margin-left: var(--sidebar-rail-width); }
 .dashboard-shell[data-current-page$="-complete"] .sidebar-tools { display: none; }
