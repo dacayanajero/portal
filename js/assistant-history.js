@@ -114,7 +114,7 @@
     }
   }
   window.PortalAssistantHistory = Object.freeze({
-    list,open,newChat,remove,respond,active:()=>active,busy:()=>busy,
+    list,open,newChat,remove,respond,messages:id=>run(async ctx=>{await owned(ctx,id);return read(ctx,id);}),active:()=>active,busy:()=>busy,
     available:()=>Boolean(client() && owner())
   });
   window.PortalAIService = Object.freeze({...original,respond,
