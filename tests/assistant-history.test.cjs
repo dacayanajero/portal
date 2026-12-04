@@ -1,0 +1,70 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const vm = require("node:vm");
+const fs = require("node:fs");
+const source = fs.readFileSync(require("node:path").join(__dirname,"../js/assistant-history.js"),"utf8");
+function setup() {
+  let user="a", seq=0, fail=false;
+  const rows={ai_conversations:[],ai_messages:[]}, document=new EventTarget();
+  const sb={auth:{getUser:async()=>({data:{user:{id:user}}})},from(table){
+    let op="select", value, filters=[],single=false,offset=0,end=Infinity;
+    const q={select(){return q},eq(k,v){filters.push([k,v]);return q},order(){return q},
+      range(a,b){offset=a;end=b;return q},single(){single=true;return q},
+      insert(v){op="insert";value=v;return q},delete(){op="delete";return q},
+      then(resolve,reject){
+        return Promise.resolve().then(()=>{
+          if(fail)return {error:{message:"offline"}};
+          const owns=r=>table==="ai_conversations"?r.user_id===user:rows.ai_conversations.some(c=>c.id===r.conversation_id&&c.user_id===user);
+          let data=rows[table].filter(r=>owns(r)&&filters.every(([k,v])=>r[k]===v));
+          if(op==="insert"){
+            data=(Array.isArray(value)?value:[value]).map(v=>({id:String(++seq),...v}));
+            if(!data.every(owns))return {error:{message:"denied"}};
+            rows[table].push(...data);
+          }
+          if(op==="delete"){
+            rows[table]=rows[table].filter(r=>!data.includes(r));
+            if(table==="ai_conversations")rows.ai_messages=rows.ai_messages.filter(r=>!data.some(c=>c.id===r.conversation_id));
+          }
+          if(single&&data.length!==1)return {error:{message:"not found"}};
+          return {data:single?data[0]:data.slice(offset,end+1)};
+        }).then(resolve,reject);
+      }};return q;
+  }};
+  const original={reset(){},interpret(){return {answer:"FAQ"}},async respond(q){return {answer:"FAQ: "+q,route:"services",label:"Services"};}};
+  const window={PortalAIService:original,PortalSupabase:{configured:true,client:sb},PortalProfile:{snapshot:()=>({account:user?{role:"student",accountNumber:user}:null})}};
+  vm.runInNewContext(source,{window,document});
+  return {history:window.PortalAssistantHistory,window,rows,document,switchUser(u){document.dispatchEvent(new Event("portal:beforelogout"));user=u;document.dispatchEvent(new Event("portal:login"));},fail(v){fail=v;}};
+}
+test("persist paired messages and reuse conversation; new chat creates another",async()=>{
+  const {history:h,rows}=setup();
+  const answer=await h.respond("grade slip");
+  assert.equal(answer.route,"services");
+  const id=h.active();
+  await h.respond("requirements");
+  assert.equal(rows.ai_conversations.length,1);
+  assert.equal(rows.ai_messages.length,4);
+  assert.equal((await h.open(id))[0].content,"grade slip");
+  h.newChat();await h.respond("registration");
+  assert.equal((await h.list()).length,2);
+  assert.notEqual(h.active(),id);
+});
+test("logout clears active chat; other account cannot read or delete; owner can reopen and delete",async()=>{
+  const s=setup(),h=s.history;
+  await h.respond("private");const id=h.active();
+  s.switchUser("b");assert.equal(h.active(),null);
+  assert.equal((await h.list()).length,0);
+  await assert.rejects(h.open(id));await assert.rejects(h.remove(id));
+  s.switchUser("a");assert.equal((await h.open(id)).length,2);
+  await h.remove(id);assert.equal(s.rows.ai_messages.length,0);assert.equal(h.active(),null);
+});
+test("storage errors retain FAQ answer and show warning",async()=>{
+  const s=setup();s.fail(true);
+  // Fail only after authentication: getUser remains available.
+  const answer=await s.history.respond("FAQ");
+  assert.equal(answer.answer,"FAQ: FAQ");assert.ok(answer.historyWarning);
+});
+test("logout during pending operation rejects stale response",async()=>{
+  const s=setup();const pending=s.history.respond("private");
+  s.switchUser("b");await assert.rejects(pending,/session changed/);
+  assert.equal(s.rows.ai_messages.length,0);
+});
