@@ -4,11 +4,11 @@ const fs = require("node:fs");
 const vm = require("node:vm");
 const source = fs.readFileSync(require("node:path").join(__dirname,"../js/dashboard.js"),"utf8");
 const start = source.indexOf("  function askAssistant(question)");
-const end = source.indexOf('  assistantDialog.addEventListener("close"',start);
+const end = source.indexOf('  const sharedLauncher =',start);
 assert.ok(start >= 0 && end > start);
 function setup({busy=false,fail=false,role="student"}={}) {
   const elements = Object.fromEntries(["#assistant-question-text","#assistant-answer","#assistant-services"].map(k=>[k,{textContent:"",style:{}}]));
-  const dialog = {open:false,showModal(){this.open=true}};
+  const dialog = {open:false,show(){this.open=true}};
   const ctx = {activeAccount:{role,accountNumber:"s1"},accounts:{isSessionValid:()=>true},assistantDialog:dialog,history:{busy:()=>busy},historyControls:{status:{textContent:""}},assistantTurn:0,assistantRoute:"services",routes:{help:"help"},document:{querySelector:k=>elements[k]},window:{PortalAIService:{interpret(){assert.equal(dialog.open,true);if(fail)throw Error("NLP unavailable");return {route:"help",answer:"ok",label:"Help"};}}}};
   vm.createContext(ctx);
   vm.runInContext(source.slice(start,end),ctx);
