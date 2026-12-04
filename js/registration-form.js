@@ -493,7 +493,7 @@ window.initializeRegistrationForm = () => {
     appendMessage(query, true);
     const owner = account.accountNumber;
     window.PortalAssistant.respond(query).then(result => {
-      if (account?.accountNumber === owner && window.PortalProfile.snapshot().account?.accountNumber === owner) appendMessage(result.answer);
+      if (account?.accountNumber === owner && window.PortalProfile.snapshot().account?.accountNumber === owner) { appendMessage(result.answer); if (result.historyWarning) appendMessage(result.historyWarning); }
     }).catch(() => {
       if (account?.accountNumber === owner) appendMessage("The assistant is unavailable. Please try again.");
     });
