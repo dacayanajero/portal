@@ -163,7 +163,3 @@ html[data-theme="dark"] .student-assistant-launcher { background: var(--theme-su
   #assistant-dialog { right: 10px; bottom: 66px; width: calc(100vw - 20px); height: min(530px, calc(100svh - 82px)); max-height: calc(100svh - 82px); }
   #assistant-dialog .academic-chat-composer input { font-size: 16px; }
 }
-
-/* The introduction is not a saved message and must not crowd the scrollable chat. */
-#assistant-dialog .academic-chat-welcome { flex: 0 1 auto; max-height: 42%; overflow-y: auto; }
-#assistant-dialog .academic-chat-welcome[hidden] { display: none; }

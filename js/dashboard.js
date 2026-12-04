@@ -1090,7 +1090,6 @@ window.initializePortalDashboard = () => {
     if (!historyControls) return;
     historyControls.list.replaceChildren(new Option("Select a saved chat",""));
     historyControls.transcript.replaceChildren();
-    historyControls.welcome.hidden = true;
     historyControls.status.textContent = "";
     historyControls.input.value = "";
     historyControls.options.open = false;
@@ -1114,7 +1113,6 @@ window.initializePortalDashboard = () => {
         <select id="academic-chat-history" data-chat-list><option value="">Select a saved chat</option></select>
       </div>
       </details>
-      <div class="academic-chat-message is-assistant academic-chat-welcome" data-chat-welcome role="status" hidden><div class="academic-chat-bubble" aria-label="Assistant"></div></div>
       <div class="academic-chat-thread" data-chat-transcript role="log" aria-label="Conversation messages" aria-live="polite"></div>
       <p class="academic-chat-status" data-chat-status role="status"></p>
       <form class="academic-chat-composer" data-chat-form>
@@ -1136,7 +1134,7 @@ window.initializePortalDashboard = () => {
         list.disabled = !available;
       }
     };
-    historyControls = {list,transcript,status,input,setBusy,options:find("options"),welcome:find("welcome")};
+    historyControls = {list,transcript,status,input,setBusy,options:find("options")};
     function append(role,content) {
       const isUser = role === "user";
       const row = document.createElement("div");
@@ -1158,7 +1156,6 @@ window.initializePortalDashboard = () => {
       return row;
     }
     function clearAnswer() {
-      historyControls.welcome.hidden = true;
       assistantTurn++;
       document.querySelector("#assistant-question-text").textContent = "";
       document.querySelector("#assistant-answer").textContent = "";
@@ -1250,7 +1247,6 @@ window.initializePortalDashboard = () => {
       if (historyControls) historyControls.status.textContent = "The assistant is finishing another action. You can ask again when it finishes.";
       return false;
     }
-    if (historyControls?.welcome) historyControls.welcome.hidden = true;
     const turn = ++assistantTurn;
     const owner = activeAccount.accountNumber;
     const questionText = document.querySelector("#assistant-question-text");
@@ -1308,27 +1304,11 @@ window.initializePortalDashboard = () => {
   assistantDialog.addEventListener("keydown",event=>{
     if (event.key === "Escape") { event.preventDefault(); assistantDialog.close(); sharedLauncher?.focus(); }
   });
-  // A welcome is presentation-only: never submit or save a question on a mascot click.
-  function showAssistantWelcome() {
-    const text = window.PortalNLP?.introduction || "Hi! I’m the RTU AI Assistant. I can guide you through academic document requests, requirements, appointments, your own request status, and portal support. Ask me a question to get started!";
-    if (historyControls?.welcome) {
-      historyControls.welcome.querySelector(".academic-chat-bubble").textContent = text;
-      historyControls.welcome.hidden = false;
-    } else {
-      document.querySelector("#assistant-question-text").textContent = "";
-      document.querySelector("#assistant-answer").textContent = text;
-      assistantRoute = "services";
-      document.querySelector("#assistant-services").textContent = "Explore services";
-    }
-  }
-  async function openSharedAssistant(showHistory = false, showWelcome = false) {
+  async function openSharedAssistant(showHistory = false) {
     if (activeAccount?.role !== "student" || !accounts.isSessionValid(activeAccount)) return;
     if (!assistantDialog.open) assistantDialog.show();
     if (historyControls) historyControls.options.open = showHistory;
-    if (showWelcome) showAssistantWelcome();
-    else if (showHistory && historyControls?.welcome) historyControls.welcome.hidden = true;
     if (!historyControls) {
-      if (showWelcome) return;
       document.querySelector("#assistant-answer").textContent = "Saved chat history is unavailable. You can still ask a question from the dashboard.";
       return;
     }
@@ -1351,11 +1331,10 @@ window.initializePortalDashboard = () => {
   });
   // Delegate to the mounted document so shortcuts also work after views change.
   document.addEventListener("click", (event) => {
-    const button = event.target.closest?.("[data-assistant],[data-assistant-open],[data-assistant-welcome]");
+    const button = event.target.closest?.("[data-assistant],[data-assistant-open]");
     if (!button || button.disabled) return;
     event.preventDefault();
-    if (button.hasAttribute("data-assistant-welcome")) openSharedAssistant(false, true);
-    else if (button.hasAttribute("data-assistant-open")) openSharedAssistant();
+    if (button.hasAttribute("data-assistant-open")) openSharedAssistant();
     else askAssistant(button.dataset.assistant);
   });
   document.querySelector("#assistant-services").addEventListener("click", () => {

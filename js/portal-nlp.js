@@ -3,7 +3,6 @@
 // Deterministic domain NLP: normalization, token matching, typo tolerance, entity and intent detection.
 const createPortalNlp = function makeNlp(){
   const fallback="I couldn't confidently identify your academic service question. Please mention the document or concern (Grade Slip, Registration Form, ID, TOR, COE, appointment, request status, or support), or open Help.";
-  const introduction="Hi! I’m the RTU AI Assistant. I can guide you through academic document requests, requirements, appointments, your own request status, and portal support. Ask me a question to get started!";
   const normalize=v=>String(v??"").normalize("NFKD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim().replace(/\s+/g," ");
   const distance=(a,b)=>{let row=Array.from({length:b.length+1},(_,i)=>i);for(let i=1;i<=a.length;i++){const next=[i];for(let j=1;j<=b.length;j++)next[j]=Math.min(next[j-1]+1,row[j]+1,row[j-1]+(a[i-1]===b[j-1]?0:1));row=next;}return row[b.length];};
   const has=(q,phrase)=>{const words=q.split(" "), terms=phrase.split(" ");return words.some((_,i)=>terms.every((t,j)=>{const w=words[i+j];return w===t||Boolean(w&&t.length>=5&&w.length>=4&&distance(w,t)<=1);}));};
@@ -43,7 +42,6 @@ const createPortalNlp = function makeNlp(){
     const requests=(intent,answer,service)=>result(intent,"requests","Open My Request",answer,service);
     if(!q||String(question).length>1000)return help("unknown",fallback);
     if(any(q,["someone else","another student","other student","classmate","ibang student","ibang estudyante","student ng iba"]))return help("privacy","I can only help you access your own requests and appointments. I cannot disclose another student's records.");
-    if(/^(?:how can you help(?: me)?|what can you do|what can you help me with|who are you|what are you|what is (?:the )?(?:rtu ai assistant|chatbot)|tell me about yourself|paano mo ako matutulungan|ano ang kaya mong gawin|ano ang rtu ai assistant)$/.test(q))return result("greeting","services","Explore services",introduction);
     const hits=services.filter(s=>any(q,s.aliases));
     const service=hits.length===1?hits[0]:null;
     const kind=questionKind(q);
@@ -81,7 +79,7 @@ const createPortalNlp = function makeNlp(){
     if(any(q,["hello","hi","good morning","good day","kumusta","kamusta","salamat","thank you"])&&q.split(" ").length<=4)return result("greeting","services","Explore services","Hello! I can help you find academic services, check your requests, or contact support. What do you need?");
     return help("unknown",fallback);
   }
-  return Object.freeze({classify,normalize,fallback,introduction});
+  return Object.freeze({classify,normalize,fallback});
 };
 if (typeof module !== "undefined" && module.exports) module.exports = createPortalNlp();
 else window.PortalNLP = createPortalNlp();
