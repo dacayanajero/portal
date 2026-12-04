@@ -3,7 +3,7 @@
 // Deterministic domain NLP: normalization, token matching, typo tolerance, entity and intent detection.
 const createPortalNlp = function makeNlp(){
   const fallback="I couldn't confidently identify your academic service question. Please mention the document or concern (Grade Slip, Registration Form, ID, TOR, COE, appointment, request status, or support), or open Help.";
-  const introduction="Hi! I’m the RTU AI Assistant. I can guide you through academic document requests, requirements, appointments, your own request status, and portal support. Ask me a question to get started!";
+  const introduction="Hi! I’m the RTU AI Assistant. I can help you with the following:\n\n• Academic documents: Grade Slip, Registration Form, ID Printing, TOR and COE.\n• Request procedures and published requirements or FAQs.\n• Appointment guidance and your own request or appointment status.\n• Finding announcements and contacting portal support.\n\nWhat would you like to know?";
   const normalize=v=>String(v??"").normalize("NFKD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim().replace(/\s+/g," ");
   const distance=(a,b)=>{let row=Array.from({length:b.length+1},(_,i)=>i);for(let i=1;i<=a.length;i++){const next=[i];for(let j=1;j<=b.length;j++)next[j]=Math.min(next[j-1]+1,row[j]+1,row[j-1]+(a[i-1]===b[j-1]?0:1));row=next;}return row[b.length];};
   const has=(q,phrase)=>{const words=q.split(" "), terms=phrase.split(" ");return words.some((_,i)=>terms.every((t,j)=>{const w=words[i+j];return w===t||Boolean(w&&t.length>=5&&w.length>=4&&distance(w,t)<=1);}));};

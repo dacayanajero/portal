@@ -1310,7 +1310,7 @@ window.initializePortalDashboard = () => {
   });
   // A welcome is presentation-only: never submit or save a question on a mascot click.
   function showAssistantWelcome() {
-    const text = window.PortalNLP?.introduction || "Hi! I’m the RTU AI Assistant. I can guide you through academic document requests, requirements, appointments, your own request status, and portal support. Ask me a question to get started!";
+    const text = window.PortalNLP?.introduction || "Hi! I’m the RTU AI Assistant. I can help you with the following:\n\n• Academic documents: Grade Slip, Registration Form, ID Printing, TOR and COE.\n• Request procedures and published requirements or FAQs.\n• Appointment guidance and your own request or appointment status.\n• Finding announcements and contacting portal support.\n\nWhat would you like to know?";
     if (historyControls?.welcome) {
       historyControls.welcome.querySelector(".academic-chat-bubble").textContent = text;
       historyControls.welcome.hidden = false;
@@ -1356,6 +1356,8 @@ window.initializePortalDashboard = () => {
     event.preventDefault();
     if (button.hasAttribute("data-assistant-welcome")) openSharedAssistant(false, true);
     else if (button.hasAttribute("data-assistant-open")) openSharedAssistant();
+    // Support older cached mascot/help markup without generating an artificial question.
+    else if (/^how can you help me[?!.]*$/i.test(String(button.dataset.assistant || "").trim())) openSharedAssistant(false, true);
     else askAssistant(button.dataset.assistant);
   });
   document.querySelector("#assistant-services").addEventListener("click", () => {
