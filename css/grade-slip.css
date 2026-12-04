@@ -288,3 +288,8 @@ html[data-theme="dark"] .schedule-complete-requests:hover { background: var(--th
   .grade-slip-actions > .secondary-button { margin-right: 0; }
   .schedule-complete-actions { flex-direction: column; align-items: stretch; }
 }
+
+/* Make existing disabled controls visually clear without changing booking rules. */
+#grade-slip-submit:disabled, #registration-submit:disabled, #id-printing-submit:disabled,
+#grade-slip-next:disabled, #registration-next:disabled, #id-printing-next:disabled,
+.appointment-time-picker :is(select, button):disabled { opacity: .5; cursor: not-allowed; }
