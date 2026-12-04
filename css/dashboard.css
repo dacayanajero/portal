@@ -63,8 +63,6 @@
 .nav-icon { display: grid; place-items: center; flex: 0 0 23px; height: 25px; color: #8fa7cf; }
 .nav-icon .portal-icon { width: 23px; height: 23px; stroke-width: 1.5; }
 .nav-item.is-active .nav-icon { color: var(--dashboard-gold); }
-.services-chevron.portal-icon { width: 16px; height: 16px; margin-left: auto; transition: transform .18s; }
-.services-toggle[aria-expanded="true"] .services-chevron { transform: rotate(180deg); }
 .services-submenu { display: flex; flex-direction: column; gap: 5px; margin: 7px 0 4px 27px; padding-left: 12px; border-left: 1px solid #ffffff24; }
 .nav-subitem { display: flex; align-items: center; gap: 9px; width: 100%; min-height: 40px; padding: 10px 12px; border: 1px solid transparent; border-radius: 8px; background: transparent; color: #bfcce3; text-align: left; text-decoration: none; font-size: 13px; line-height: 1.4; }
 .nav-subitem::before { content: ""; flex: 0 0 5px; width: 5px; height: 5px; border-radius: 50%; background: #8fa7cf; }
