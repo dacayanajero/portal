@@ -1127,12 +1127,13 @@ window.initializePortalDashboard = () => {
         <input data-chat-input aria-label="Ask a follow-up question" maxlength="2000" placeholder="Ask about academic services…" required autocomplete="off">
         <button class="academic-chat-send" type="submit" aria-label="Send message"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m22 2-7 20-4-9-9-4 20-7Z"/><path d="M22 2 11 13"/></svg></button>
       </form>
-      <small class="academic-chat-note">Chats are saved to your account when connected. Avoid entering passwords or unnecessary personal information. Saved answers may be outdated.</small>`;
+      <small class="academic-chat-note">Chats are saved to your account when connected. Avoid entering passwords or unnecessary personal information. Saved answers may be outdated. The assistant does not issue documents or book appointments.</small>`;
     assistantDialog.classList.add("has-academic-chat");
     body.prepend(panel);
     const find = name => panel.querySelector("[data-chat-"+name+"]");
     const list = find("list"), transcript = find("transcript"), status = find("status"), input = find("input");
     const setBusy = value => {
+      historyControls.uiBusy = value;
       for (const el of panel.querySelectorAll("button,select,input")) el.disabled = value;
       if (!value) {
         const available = history.available();
@@ -1250,7 +1251,7 @@ window.initializePortalDashboard = () => {
     if (!query || activeAccount?.role !== "student" || !accounts.isSessionValid(activeAccount)) return;
     // Open synchronously from the user's click, before any NLP or history work.
     if (!assistantDialog.open) assistantDialog.showModal();
-    if (history?.busy()) {
+    if (history?.busy() || historyControls?.uiBusy) {
       if (historyControls) historyControls.status.textContent = "The assistant is finishing another action. You can ask again when it finishes.";
       return;
     }
@@ -1308,7 +1309,7 @@ window.initializePortalDashboard = () => {
       document.querySelector("#assistant-answer").textContent = "Saved chat history is unavailable. You can still ask a question from the dashboard.";
       return;
     }
-    if (!history.available() || history.busy()) {
+    if (!history.available() || history.busy() || historyControls.uiBusy) {
       historyControls.status.textContent = "Chat history is temporarily unavailable. Please try again.";
       return;
     }
