@@ -1132,7 +1132,9 @@ window.initializePortalDashboard = () => {
       document.querySelector("#assistant-services").textContent = "Explore services";
     }
     async function refreshList() {
+      const stamp = historyTurn;
       const rows = await history.list();
+      if (stamp !== historyTurn || !history.available()) return;
       list.replaceChildren(new Option("Select a saved chat",""));
       for (const row of rows) list.add(new Option(row.title,row.id));
       list.value = history.active() || "";
@@ -1210,6 +1212,7 @@ window.initializePortalDashboard = () => {
     if (["request_status", "appointment_status"].includes(initial.intent)) answerText.textContent = "Checking your records…";
     if (!assistantDialog.open) assistantDialog.showModal();
     const useHistory = historyControls && history.available();
+    const historyStamp = historyTurn;
     if (useHistory) { historyControls.setBusy(true); historyControls.status.textContent = "Saving conversation…"; }
     window.PortalAIService.respond(query).then(async result => {
       if (turn === assistantTurn && assistantDialog.open && activeAccount?.role === "student" && activeAccount.accountNumber === owner && accounts.isSessionValid(activeAccount)) {
@@ -1222,7 +1225,7 @@ window.initializePortalDashboard = () => {
       }
     }).catch(() => {
       if (turn === assistantTurn && assistantDialog.open && activeAccount?.accountNumber === owner && accounts.isSessionValid(activeAccount)) answerText.textContent = "The assistant is unavailable. Please open the relevant service or Help.";
-    }).finally(() => { if (useHistory && activeAccount?.accountNumber === owner && accounts.isSessionValid(activeAccount)) historyControls.setBusy(false); });
+    }).finally(() => { if (useHistory && historyStamp === historyTurn && activeAccount?.accountNumber === owner && accounts.isSessionValid(activeAccount)) historyControls.setBusy(false); });
   }
   assistantDialog.addEventListener("close", () => { if (!assistantDialog.open) assistantTurn++; });
   document.querySelector("#assistant-history-open")?.addEventListener("click", async () => {
