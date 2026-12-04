@@ -66,7 +66,7 @@
 .services-chevron.portal-icon { width: 16px; height: 16px; margin-left: auto; transition: transform .18s; }
 .services-toggle[aria-expanded="true"] .services-chevron { transform: rotate(180deg); }
 .services-submenu { display: flex; flex-direction: column; gap: 5px; margin: 7px 0 4px 27px; padding-left: 12px; border-left: 1px solid #ffffff24; }
-.nav-subitem { display: flex; align-items: center; gap: 9px; width: 100%; min-height: 40px; padding: 10px 12px; border: 1px solid transparent; border-radius: 8px; background: transparent; color: #bfcce3; text-align: left; text-decoration: none; font-size: 13px; line-height: 1.4; }
+.nav-subitem { display: flex; align-items: center; gap: 9px; min-height: 40px; padding: 10px 12px; border: 1px solid transparent; border-radius: 8px; color: #bfcce3; text-decoration: none; font-size: 13px; line-height: 1.4; }
 .nav-subitem::before { content: ""; flex: 0 0 5px; width: 5px; height: 5px; border-radius: 50%; background: #8fa7cf; }
 .nav-subitem:hover { background: #ffffff09; color: #fff; }
 .nav-subitem.is-active { border-color: #ffffff12; background: #ffffff14; color: #ffdc7d; font-weight: 650; box-shadow: inset 3px 0 0 var(--dashboard-gold); }
@@ -237,7 +237,7 @@
 .settings-field :is(input, textarea):focus-visible, .settings-form-field input:focus-visible { outline: 2px solid var(--navy); outline-offset: 1px; border-color: var(--navy); }
 .settings-field :is(input, textarea)[aria-invalid="true"], .settings-form-field input[aria-invalid="true"] { border-color: var(--error); }
 .settings-semester { grid-column: 2 / -1; }
-.settings-email { grid-column: 1 / -1; }
+.settings-email { grid-column: 2 / -1; }
 .settings-address { grid-column: 1 / -1; }
 .settings-description { max-width: 580px; margin: 4px 0 22px; color: var(--dashboard-muted); font-size: 14px; line-height: 1.6; }
 .settings-password-form { display: grid; gap: 16px; max-width: 420px; }
@@ -458,5 +458,6 @@
 @media (prefers-reduced-motion: reduce) {
   .dashboard-sidebar { transition: none; }
 }
+
 
 
