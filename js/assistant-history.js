@@ -69,7 +69,8 @@
     const messages = await read(ctx,id);
     check(ctx); active = id; original.reset();
     // Historical replies are snapshots, not fresh academic records.
-    // A reopened conversation starts fresh NLP context; new questions use live data.
+    // Recover only the topic from owned user messages; never reuse historical answers as live facts.
+    original.restoreContext?.(messages);
     return messages;
   });
   function newChat() {
