@@ -1,0 +1,17 @@
+-- OPTIONAL: administrator-only retention schedule. DO NOT execute until RTU's
+-- Data Protection Officer has approved the period and confirmed preservation duties.
+-- No cron job or deletion is enabled by this file as committed.
+-- Example 90-day inactivity window (not a legal requirement). Preview counts first.
+-- SELECT count(*) FROM public.ai_conversations c
+-- WHERE c.created_at < now() - interval '90 days'
+-- AND NOT EXISTS (SELECT 1 FROM public.ai_messages m WHERE m.conversation_id=c.id
+-- AND m.created_at >= now() - interval '90 days');
+-- After written approval, check backup/legal hold obligations and enable pg_cron
+-- via Supabase Cron. Schedule a database-admin job with the approved interval:
+-- DELETE FROM public.ai_conversations c
+-- WHERE c.created_at < now() - interval '90 days'
+-- AND NOT EXISTS (SELECT 1 FROM public.ai_messages m WHERE m.conversation_id=c.id
+-- AND m.created_at >= now() - interval '90 days');
+-- FK ON DELETE CASCADE removes dependent ai_messages.
+-- No client-accessible RPC, no additional table grants, no public job controls.
+-- Confirm retention of backups and deletion from any exports separately.
