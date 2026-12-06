@@ -198,7 +198,13 @@
     const profile = await window.PortalSupabaseApi.signIn({
       email: emailOrNumber, password, expectedPortalRole: expectedRole,
     });
-    return trackSession(identity(profile), true);
+    try {
+      return await trackSession(identity(profile), true);
+    } catch (error) {
+      try { await clearSession(); }
+      catch { throw Object.assign(new Error("Sign-out could not be confirmed. Please retry."), { code: "portal_signout_failed" }); }
+      throw error;
+    }
   }
 
   async function requestPasswordReset(email) {

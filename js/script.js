@@ -43,6 +43,7 @@ window.initializePortalLogin = () => {
   let activeRole = "student";
   let loginPending = false;
   let registrationPending = false;
+  let noticeState = null;
 
   const roles = {
     student: {
@@ -74,7 +75,7 @@ window.initializePortalLogin = () => {
   }
 
   function setRole(role) {
-    if (role === activeRole) return;
+    if (!roles[role] || role === activeRole) return;
     activeRole = role;
     const details = roles[role];
 
@@ -106,13 +107,101 @@ window.initializePortalLogin = () => {
     window.PortalMotion.enter(loginForm);
   }
 
+  // A native modal handles keyboard focus trapping, Escape and the background.
+  function showNotice({ title, message, kind = "error", action = "Try Again", focus = passwordInput,
+    onAccept, onClose, autoClose = 0 }) {
+    const dialog = document.querySelector("#login-feedback-dialog");
+    const primary = document.querySelector("#login-feedback-primary");
+    const secondary = document.querySelector("#login-feedback-cancel");
+    if (!dialog?.showModal) { loginStatus.textContent = title + ": " + message; return; }
+    if (!dialog.dataset.bound) {
+      dialog.dataset.bound = "true";
+      primary.addEventListener("click", () => {
+        if (noticeState) noticeState.accepted = true;
+        dialog.close();
+      });
+      secondary.addEventListener("click", () => dialog.close());
+      dialog.addEventListener("close", () => {
+        const state = noticeState;
+        noticeState = null;
+        if (!state) return;
+        if (state.timer) window.clearTimeout(state.timer);
+        if (state.accepted) state.onAccept?.();
+        state.onClose?.();
+        if (!state.onClose) (state.focus || accountInput).focus();
+      });
+    }
+    if (noticeState?.timer) window.clearTimeout(noticeState.timer);
+    noticeState = { focus, onAccept, onClose, accepted: false };
+    dialog.dataset.kind = kind;
+    document.querySelector("#login-feedback-title").textContent = title;
+    document.querySelector("#login-feedback-message").textContent = message;
+    primary.textContent = action;
+    secondary.hidden = !onAccept;
+    if (!dialog.open) dialog.showModal();
+    primary.focus();
+    if (autoClose) {
+      const state = noticeState;
+      state.timer = window.setTimeout(() => { if (noticeState === state && dialog.open) dialog.close(); }, autoClose);
+    }
+  }
+
+  function sessionNotice(message) {
+    if (!message) return;
+    if (/password updated/i.test(message)) {
+      showNotice({ title: "Password Updated", message: "Sign in with your new password.", kind: "success", action: "OK", focus: accountInput });
+    } else if (/inactivity|expir|signed out/i.test(message)) {
+      showNotice({ title: "Session Expired", message: /inactivity/i.test(message)
+        ? "You were signed out after 10 minutes of inactivity. Please log in again to continue."
+        : "Your session has ended. Please log in again to continue.", action: "OK", focus: accountInput });
+    } else {
+      showNotice({ title: "Sign-in Required", message: "Your session could not be restored. Please log in again to continue.", action: "OK", focus: accountInput });
+    }
+  }
+  window.PortalLoginSessionNotice = sessionNotice;
+
+  function authNotice(error, email, submittedRole) {
+    const code = error?.code;
+    const status = Number(error?.status);
+    const message = String(error?.message || "");
+    if (code === "portal_role_mismatch" && ["student", "staff"].includes(error.actualRole) && error.actualRole !== submittedRole) {
+      const role = error.actualRole;
+      const label = role === "student" ? "Student" : "Staff";
+      showNotice({
+        title: label + " Account Detected",
+        message: "Your credentials are valid, but this account belongs to the " + label + " portal. Please sign in using the correct login page.",
+        kind: role, action: "Proceed to " + label + " Login", focus: passwordInput,
+        onAccept() {
+          setRole(role);
+          accountInput.value = email;
+          passwordInput.value = "";
+          hidePassword();
+        },
+      });
+    } else if (code === "email_not_confirmed" || /^email not confirmed$/i.test(message)) {
+      showNotice({ title: "Email Not Verified", message: "Please verify your email using the confirmation link before logging in." });
+    } else if (status === 429 || ["over_request_rate_limit", "over_email_send_rate_limit", "too_many_requests"].includes(code)) {
+      showNotice({ title: "Too Many Attempts", message: "Please wait a few minutes before trying again." });
+    } else if (code === "portal_signout_failed") {
+      showNotice({ title: "Session Error", message: "Your sign-in session could not be cleared. Please close this page and try again. No dashboard has been opened.", action: "OK" });
+    } else if (code === "portal_inactive" || code === "portal_access_denied") {
+      showNotice({ title: "Access Unavailable", message: "This account does not have active portal access. Please contact the Academic Services Office." });
+    } else if (code === "invalid_credentials" || /invalid login credentials|invalid email or password/i.test(message)) {
+      showNotice({ title: "Login Failed", message: "The email address or password you entered is incorrect. Please check your credentials and try again." });
+    } else if (status >= 500 || status === 0 || error?.name === "AuthRetryableFetchError" || error?.name === "TypeError" || /network|fetch|connection|supabase.*unavailable|supabase not configured/i.test(message)) {
+      showNotice({ title: "Connection Error", message: "Unable to connect to the portal. Please check your connection and try again." });
+    } else {
+      showNotice({ title: "Login Failed", message: "We could not complete your sign-in. Please try again or contact the Academic Services Office if the problem continues." });
+    }
+  }
+
   roleButtons.forEach((button) => {
-    button.addEventListener("click", () => setRole(button.dataset.role));
+    button.addEventListener("click", () => { if (!loginPending) setRole(button.dataset.role); });
   });
 
   if (window.location.hash.startsWith("#/staff/")) setRole("staff");
-  document.addEventListener("portal:loginrequired", (event) => { if (!["student", "staff"].includes(event.detail.role)) return; setRole(event.detail.role); passwordInput.value = ""; hidePassword(); loginStatus.textContent = event.detail.message || ""; });
-  document.addEventListener("portal:sessioninvalidated", (event) => { if (!document.querySelector("#login-screen").hidden && ["student", "staff"].includes(event.detail.role)) { setRole(event.detail.role); passwordInput.value = ""; hidePassword(); loginStatus.textContent = event.detail.message; } });
+  document.addEventListener("portal:loginrequired", (event) => { if (!["student", "staff"].includes(event.detail.role)) return; setRole(event.detail.role); passwordInput.value = ""; hidePassword(); loginStatus.textContent = ""; sessionNotice(event.detail.message); });
+  document.addEventListener("portal:sessioninvalidated", (event) => { if (!document.querySelector("#login-screen").hidden && ["student", "staff"].includes(event.detail.role)) { setRole(event.detail.role); passwordInput.value = ""; hidePassword(); loginStatus.textContent = ""; sessionNotice(event.detail.message); } });
 
   passwordToggle.addEventListener("click", () => {
     const visible = passwordInput.type === "password";
@@ -138,9 +227,10 @@ window.initializePortalLogin = () => {
     if (loginPending) return;
     loginStatus.textContent = "";
 
-    const accountError = accountInput.value.trim()
-      ? ""
-      : `Please enter your ${roles[activeRole].accountLabel.toLowerCase()}.`;
+    const email = accountInput.value.trim();
+    // The public form is email-based. Test-number aliases remain available at the API layer.
+    const accountError = !email ? "Please enter your email address."
+      : !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ? "Please enter a valid email address." : "";
     const passwordError = passwordInput.value ? "" : "Please enter your password.";
     const consentError = consentInput.checked ? "" : "Please confirm that you have read the Data Privacy Statement.";
     setFieldError(accountInput, accountError);
@@ -148,31 +238,53 @@ window.initializePortalLogin = () => {
     setFieldError(consentInput, consentError);
 
     if (accountError || passwordError || consentError) {
-      (accountError ? accountInput : passwordError ? passwordInput : consentInput).focus();
+      const focus = accountError ? accountInput : passwordError ? passwordInput : consentInput;
+      const title = accountError ? (email ? "Invalid Email" : "Email Required") : passwordError ? "Password Required" : "Consent Required";
+      showNotice({ title, message: accountError || passwordError || consentError, focus, action: "OK" });
       return;
     }
 
     hidePassword();
     const submitButton = loginForm.querySelector('[type="submit"]');
     loginPending = true;
-    submitButton.disabled = true;
+    const submittedRole = activeRole;
+    const controls = [submitButton, accountInput, passwordInput, consentInput, passwordToggle, ...roleButtons];
+    controls.forEach(control => { control.disabled = true; });
+    submitButton.textContent = "Signing in…";
+    loginForm.setAttribute("aria-busy", "true");
     loginStatus.textContent = "Signing in…";
+    let account;
     try {
-      const account = await accounts.authenticate(accountInput.value, passwordInput.value, activeRole);
-      passwordInput.value = "";
-      if (!account) {
-        loginStatus.textContent = "Incorrect email or password. Please try again.";
-        passwordInput.focus();
-        return;
+      account = await accounts.authenticate(email, passwordInput.value, submittedRole);
+      if (!account) throw Object.assign(new Error("Invalid login credentials"), { code: "invalid_credentials" });
+      if (account.role !== submittedRole) {
+        // Defense in depth: the adapter normally rejects this before tracking a session.
+        await accounts.clearSession();
+        throw Object.assign(new Error("Unexpected portal role"), { code: "portal_access_denied" });
       }
-      loginStatus.textContent = "";
-      document.dispatchEvent(new CustomEvent("portal:login", { detail: account }));
     } catch (error) {
-      passwordInput.value = "";
-      loginStatus.textContent = error.message;
+      authNotice(error, email, submittedRole);
+      account = null;
     } finally {
+      passwordInput.value = "";
+      hidePassword();
       loginPending = false;
-      submitButton.disabled = false;
+      controls.forEach(control => { control.disabled = false; });
+      submitButton.textContent = "Login";
+      loginForm.removeAttribute("aria-busy");
+      loginStatus.textContent = "";
+    }
+    if (account) {
+      showNotice({ title: "Login Successful", message: "Welcome back! Redirecting to your dashboard.",
+        kind: "success", action: "Continue", autoClose: 1200,
+        onClose: () => {
+          if (accounts.isSessionValid(account, false)) {
+            document.dispatchEvent(new CustomEvent("portal:login", { detail: account }));
+          } else {
+            sessionNotice("Your authentication session expired.");
+          }
+        },
+      });
     }
   });
 

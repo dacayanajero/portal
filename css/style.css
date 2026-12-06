@@ -371,3 +371,28 @@ body:has(dialog[open]) { overflow: hidden; }
 }
 
 #request-other-purpose { height: auto; min-height: 96px; resize: vertical; font-family: inherit; }
+
+/* Login feedback is a top-layer dialog, outside the scaled desktop login panel. */
+.login-feedback-dialog { width: min(420px, calc(100% - 32px)); max-height: calc(100vh - 32px); max-height: calc(100dvh - 32px); background: #fff; }
+.login-feedback-content { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 14px; padding: clamp(20px, 5vw, 34px); }
+.login-feedback-icon { width: 58px; height: 58px; color: #b91c1c; flex: none; }
+.login-feedback-icon svg { display: none; width: 100%; height: 100%; }
+.login-feedback-dialog[data-kind="error"] .login-icon-error,
+.login-feedback-dialog[data-kind="student"] .login-icon-student,
+.login-feedback-dialog[data-kind="staff"] .login-icon-staff,
+.login-feedback-dialog[data-kind="success"] .login-icon-success { display: block; }
+.login-feedback-dialog[data-kind="student"] .login-feedback-icon,
+.login-feedback-dialog[data-kind="staff"] .login-feedback-icon { color: #123180; }
+.login-feedback-dialog[data-kind="success"] .login-feedback-icon { color: #167044; }
+.login-feedback-content h2 { margin: 0; color: #123180; font-size: clamp(1.35rem, 5vw, 1.75rem); line-height: 1.25; font-weight: 700; }
+.login-feedback-dialog[data-kind="error"] h2 { color: #b91c1c; }
+.login-feedback-content p { margin: 0; color: var(--ink); font-size: 1rem; line-height: 1.5; overflow-wrap: anywhere; }
+.login-feedback-primary { width: 100%; max-width: 280px; min-height: 44px; height: auto; white-space: normal; }
+.login-feedback-dialog[data-kind="error"] .login-feedback-primary { background: #123180; color: #fff; }
+.login-feedback-cancel { min-height: 44px; padding: 8px 20px; }
+.login-feedback-cancel[hidden] { display: none !important; }
+.login-feedback-content button:focus-visible { outline: 3px solid #123180; outline-offset: 3px; }
+@media (prefers-reduced-motion: no-preference) {
+  .login-feedback-dialog[open] { animation: login-feedback-enter .18s ease-out; }
+  @keyframes login-feedback-enter { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+}
