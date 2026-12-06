@@ -11,7 +11,7 @@
     return holder.client;
   }
   function fail(error) {
-    if (error) throw new Error(error.message || String(error));
+    if (error) throw Object.assign(new Error(error.message || String(error)), { code: error.code, status: error.status, name: error.name || "Error" });
   }
   async function profile() {
     const sb = client();
@@ -23,7 +23,7 @@
       .select("id,role,account_number,employee_number,full_name,display_name,contact_email,phone_number,college,program,year_level,semester,is_active,position,department,office_location,office_hours")
       .eq("id", userData.user.id).single();
     fail(error);
-    if (!data.is_active) throw new Error("This portal account is inactive.");
+    if (!data?.is_active) throw Object.assign(new Error("This portal account is inactive."), { code: "portal_inactive" });
     return data;
   }
   async function signIn({ email, password, expectedPortalRole } = {}) {
@@ -36,13 +36,25 @@
     fail(error);
     try {
       const p = await profile();
+      if (!["student", "staff", "admin"].includes(p.role)) {
+        throw Object.assign(new Error("This account has no supported portal role."), { code: "portal_access_denied" });
+      }
       const actualUiRole = p.role === "admin" ? "staff" : p.role;
       if (expectedPortalRole && actualUiRole !== expectedPortalRole) {
-        throw new Error(`This user has a ${p.role} profile, not ${expectedPortalRole} access.`);
+        throw Object.assign(new Error("Use the correct login portal."), {
+          code: "portal_role_mismatch", actualRole: actualUiRole,
+        });
       }
       return { ...p, uiRole: actualUiRole };
     } catch (error) {
-      await client().auth.signOut();
+      // Never offer a role switch until the just-created session has been cleared.
+      // Local scope avoids signing the user out of their other devices.
+      try {
+        const result = await client().auth.signOut({ scope: "local" });
+        if (result.error) throw result.error;
+      } catch {
+        throw Object.assign(new Error("Sign-out could not be confirmed. Please retry."), { code: "portal_signout_failed" });
+      }
       throw error;
     }
   }

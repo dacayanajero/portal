@@ -66,4 +66,18 @@
     <div class="brand-footer"><span class="status-dot" aria-hidden="true"></span> Your academic journey, made simpler.</div>
   </aside>
 </main>
+<dialog class="portal-dialog login-feedback-dialog" id="login-feedback-dialog" role="alertdialog" aria-modal="true" aria-labelledby="login-feedback-title" aria-describedby="login-feedback-message">
+  <div class="login-feedback-content">
+    <div class="login-feedback-icon" aria-hidden="true">
+      <svg class="login-icon-error" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><circle cx="24" cy="24" r="20"/><path d="m17 17 14 14m0-14L17 31"/></svg>
+      <svg class="login-icon-student" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><path d="m3 18 21-10 21 10-21 10zM11 23v10c8 7 18 7 26 0V23M45 18v13"/></svg>
+      <svg class="login-icon-staff" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><path d="M24 4 42 11v12c0 10-7 17-18 22C13 40 6 33 6 23V11z"/><path d="m16 24 6 6 11-12"/></svg>
+      <svg class="login-icon-success" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><circle cx="24" cy="24" r="20"/><path d="m14 24 7 7 14-14"/></svg>
+    </div>
+    <h2 id="login-feedback-title"></h2>
+    <p id="login-feedback-message"></p>
+    <button class="btn login-button login-feedback-primary" id="login-feedback-primary" type="button">Try Again</button>
+    <button class="text-link login-feedback-cancel" id="login-feedback-cancel" type="button" hidden>Cancel</button>
+  </div>
+</dialog>
 </body>

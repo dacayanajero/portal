@@ -98,6 +98,7 @@
         [staffShell, "#staff-screen", "components/staff-shell.html"],
         [staffShell, "#staff-main", "components/staff-shell.html"],
         [login, "#login-form", "pages/login.html"],
+        [login, "#login-feedback-dialog", "pages/login.html"],
         [dialogs, "#register-dialog", "components/dialogs.html"],
         [icons, "#icon-home", "components/icons.html"],
       ];
@@ -134,7 +135,7 @@
         const account = await window.PortalAccounts.restoreSession();
         if (account) document.dispatchEvent(new CustomEvent("portal:login", { detail: account }));
       } catch (error) {
-        document.querySelector("#login-status").textContent = error.message;
+        window.PortalLoginSessionNotice(error.message);
       }
       return true;
     } catch (error) {

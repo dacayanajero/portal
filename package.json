@@ -4,7 +4,7 @@
   "private": true,
   "description": "RTU Pasig Portal: Supabase Auth and browser-local service preview",
   "scripts": {
-    "test": "node portal-phase-d-smoke.js && node portal-phase-e-smoke.js && node portal-phase-f-smoke.js && node portal-phase-g-smoke.js && node portal-phase-h-smoke.js && node portal-phase-i-smoke.js && npm run test:history && npm run test:services-nav && npm run test:nlp",
+    "test": "node portal-phase-d-smoke.js && node portal-phase-e-smoke.js && node portal-phase-f-smoke.js && node portal-phase-g-smoke.js && node portal-phase-h-smoke.js && node portal-phase-i-smoke.js && npm run test:history && npm run test:services-nav && npm run test:nlp && npm run test:login",
     "test:auth": "node portal-supabase-auth-smoke.js && node --test portal-password-recovery-smoke.js",
     "test:release": "node --test portal-release-smoke.js",
     "test:booking": "node --test portal-booking-display-smoke.js",
@@ -12,7 +12,9 @@
     "test:all": "npm run test:release && npm run test:booking && npm test && npm run test:browser",
     "test:services-nav": "node --test tests/services-navigation.test.cjs",
     "test:nlp": "node --test tests/enhanced-nlp.test.cjs",
-    "test:history": "node --test tests/assistant-history.test.cjs tests/assistant-opening.test.cjs tests/assistant-chat-ui.test.cjs"
+    "test:history": "node --test tests/assistant-history.test.cjs tests/assistant-opening.test.cjs tests/assistant-chat-ui.test.cjs",
+    "test:login": "node --test tests/login-auth-feedback.test.cjs",
+    "test:login:browser": "node --test tests/login-feedback-browser.test.cjs"
   },
   "devDependencies": {
     "playwright": "^1.64.1"
