@@ -30,7 +30,7 @@ function setup() {
         }).then(resolve,reject);
       }};return q;
   }};
-  const original={reset(){},interpret(){return {answer:"FAQ"}},async respond(q){return {answer:"FAQ: "+q,route:"services",label:"Services"};}};
+  const original={reset(){},interpret(){return {answer:"FAQ"}},async respond(q){return {answer:"FAQ: "+q,route:"services",label:"Services",intent:q==="my appointment status"?"appointment_status":q==="my request status"?"request_status":"definition"};}};
   const window={PortalAIService:original,PortalSupabase:{configured:true,client:sb},PortalProfile:{snapshot:()=>({account:user?{role:"student",accountNumber:user}:null})}};
   vm.runInNewContext(source,{window,document});
   return {history:window.PortalAssistantHistory,window,rows,document,switchUser(u){document.dispatchEvent(new Event("portal:beforelogout"));user=u;document.dispatchEvent(new Event("portal:login"));},fail(v){fail=v;}};
@@ -67,4 +67,21 @@ test("logout during pending operation rejects stale response",async()=>{
   const s=setup();const pending=s.history.respond("private");
   s.switchUser("b");await assert.rejects(pending,/session changed/);
   assert.equal(s.rows.ai_messages.length,0);
+});
+
+test("credential, identifier and private status turns are not persisted",async()=>{
+  const s=setup(),h=s.history;
+  for(const q of ["my password is example-secret","my OTP: 123456","student number: 2026-123456","email me at person@example.com","my appointment status","my request status"]){
+    const r=await h.respond(q);
+    assert.match(r.historyWarning,/not saved to protect your privacy/);
+    assert.equal(s.rows.ai_conversations.length,0);
+    assert.equal(s.rows.ai_messages.length,0);
+  }
+  await h.respond("grade slip");
+  assert.equal(s.rows.ai_conversations[0].title,"Academic services chat");
+  assert.equal(s.rows.ai_messages.length,2);
+  await h.respond("my request status");
+  assert.equal(s.rows.ai_messages.length,2);
+  await h.respond("forgot password");
+  assert.equal(s.rows.ai_messages.length,4);
 });

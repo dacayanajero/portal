@@ -1,0 +1,10 @@
+# Internal assistant privacy safeguards
+
+No additional student or staff privacy-control panel, retention selector, temporary-chat toggle, bulk-delete or export button. Existing individual chat deletion remains. Requests for access/correction/deletion go to the university's official privacy channel; do not remove statutory data rights.
+
+- Current live metadata checked: both chat tables have RLS and owner-only policies; conversation deletion cascades to messages. No conversation content was read.
+- Patch 8 further limits ordinary API privileges to operations actually used, and restricts access to active students with ownership checks. Staff/admin portal users are not entitled to inspect student chats. Database administrators/service-role clients remain privileged; restrict and audit those credentials. Review profile role guard and other privileged access independently.
+- New chat titles are generic or allowlisted service labels, rather than copies of user questions. Historical titles are unchanged. Best-effort client-side checks avoid saving detected credentials/identifiers and private status turns; this is not guaranteed PII detection or database-level content filtering. No automatic model training or external LLM is added.
+- Privacy notice explicitly discloses Supabase storage, purpose, deletion, privacy rights contact route and limitations. RTU must approve final notice, lawful basis, contact information and retention before production.
+- Retention is administrator-managed only. The optional SQL template contains a commented example, not an enabled deletion job. No existing chats are automatically erased until RTU approves a retention period and job deployment; backup and legal-hold requirements must be addressed.
+- Apply the reviewed SQL patch in Supabase SQL Editor before production; confirm RLS with two disposable student identities, a staff identity, unauthenticated client, and cascading delete. Do not apply against production without review. Run npm run test:history. Verify privacy notice and unsaved-turn warning in the browser.

@@ -7,6 +7,12 @@
   const account = () => window.PortalProfile?.snapshot()?.account;
   const owner = () => account()?.role === "student" ? account().accountNumber : null;
   let generation = 0, active = null, busy = false, boundUser = null;
+  // Best-effort minimization, not a complete PII detector. No secrets are sent
+  // to an external model: this assistant interprets the query locally.
+  const sensitive = text => /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}|\b(?:password|passcode|otp|pin|verification code|access token|api key|student (?:id|number))\s*(?:is\s+|[:=]\s*|\s+)(?=[^\s?.!,;]{3,})(?!(?:reset|change|forgot|required|number|field|format|please|what|where|how|not|can|should)\b)[^\s?.!,;]+|\b(?:09\d{9}|\+63[\s-]?9\d{9})\b|\b\d{4}-\d{4,8}\b|\b(?:eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+)\b/i.test(String(text??""));
+  const privateTurn = (query,answer) => sensitive(query)||sensitive(answer.answer)||["request_status","appointment_status","privacy"].includes(answer.intent);
+  const safeTitles = new Set(["Grade Slip","Registration Form","ID Printing","Transcript of Records","Certificate of Enrollment"]);
+  const safeTitle = answer => safeTitles.has(answer.service) ? answer.service+" chat" : answer.intent==="appointment_policy"||answer.intent==="appointment" ? "Appointment guidance" : "Academic services chat";
   const stale = () => new Error("Your assistant session changed. Please try again.");
   function reset() {
     generation++; active = null; busy = false; boundUser = null;
@@ -94,9 +100,12 @@
         check(ctx);
         // Do not store canceled or superseded turns.
         if (!answer || typeof answer.answer !== "string") throw new Error("Invalid assistant response.");
+        // Personal record results and obvious identifiers/secrets remain visible
+        // for this session but are not persisted, including the conversation title.
+        if (privateTurn(query,answer)) return {...answer,historyWarning:"This turn was not saved to protect your privacy."};
         if (!active) {
           const row = await result(ctx,ctx.sb.from("ai_conversations")
-            .insert({user_id:ctx.uid,title:query.slice(0,80)}).select("id").single());
+            .insert({user_id:ctx.uid,title:safeTitle(answer)}).select("id").single());
           active = row.id;
         }
         // Insert the pair together, with distinct timestamps to preserve turn order.
