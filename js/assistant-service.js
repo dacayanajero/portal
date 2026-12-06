@@ -2,21 +2,27 @@
 (() => {
   const engine = window.PortalNLP;
   const fallback = engine.fallback;
-  let lastService=null,lastOwner=null,turn=0;
-  const reset=()=>{lastService=null;lastOwner=null;turn++;};
+  let lastService=null,lastOwner=null,lastScheduling=false,turn=0;
+  const reset=()=>{lastService=null;lastOwner=null;lastScheduling=false;turn++;};
   for(const name of ["portal:login","portal:beforelogout","portal:logout","portal:sessioninvalidated"])document.addEventListener(name,reset);
   const currentAccount=()=>window.PortalProfile?.snapshot()?.account;
   const followup=/\b(requirements?|fees?|how much|magkano|bayad|kailangan|dalhin|how long|ilang araw|gaano katagal|kailan|when|status|ready|pending|cancel|reschedule|it|one|this|that|ito|iyan|yun|iyon|para saan|paano|saan|purpose|meaning|what is|what about)\b/;
   function contextual(question,enabled){
     const raw=String(question??"");
     const result=engine.classify(raw),owner=currentAccount()?.accountNumber;
-    if(!enabled||!owner||owner!==lastOwner||!lastService||result.service||!["unknown","requirements","fees","appointment","processing_time","request_status","appointment_status","change_request","document_request"].includes(result.intent))return raw;
+    if(!enabled||!owner||owner!==lastOwner)return raw;
+    if(lastScheduling&&!result.service&&["unknown","greeting","appointment","appointment_policy"].includes(result.intent)&&engine.schedulingSignal(raw)
+      &&!/\b(?:capital|weather|movie|football|basketball|song|homework|exam|class)\b/.test(engine.normalize(raw))
+      &&(engine.normalize(raw).split(" ").length<=12||followup.test(engine.normalize(raw))))return "Appointment scheduling: "+raw+(lastService?" "+lastService:"");
+    if(!lastService||result.service||!["unknown","requirements","fees","appointment","appointment_policy","processing_time","request_status","appointment_status","change_request","document_request"].includes(result.intent))return raw;
     if(!followup.test(engine.normalize(raw)))return raw;
     return raw+" "+lastService;
   }
   function remember(result,owner){
+    lastScheduling=Boolean(owner&&["appointment","appointment_policy","change_request","appointment_status"].includes(result.intent));
     if(owner&&result.service&&!["privacy","clarify","comparison"].includes(result.intent)){lastOwner=owner;lastService=result.service;}
-    else if(!["requirements","fees","processing_time","appointment","request_status","appointment_status","change_request"].includes(result.intent)){lastOwner=owner;lastService=null;}
+    else if(!["requirements","fees","processing_time","appointment","appointment_policy","request_status","appointment_status","change_request"].includes(result.intent)){lastOwner=owner;lastService=null;}
+    if(lastScheduling)lastOwner=owner;
   }
   function restoreContext(messages){
     reset();
@@ -31,7 +37,8 @@
     const query=contextual(question,context);
     const result=engine.classify(query);
     const allowed=["unknown","definition","purpose","fees","requirements","processing_time","document_request","appointment","change_request","services","account","profile","support","announcements"];
-    if(allowed.includes(result.intent)){
+    // Scheduling-policy responses (including changes with a requested time) must not be overridden by a conflicting FAQ.
+    if(allowed.includes(result.intent)&&!(result.intent==="change_request"&&engine.schedulingSignal(query))){
       try{
         const strict=["definition","purpose","fees","requirements","processing_time","document_request"];
         const accept=entry=>{

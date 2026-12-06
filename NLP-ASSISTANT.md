@@ -6,3 +6,7 @@ The dashboard supplies a suggested action button to the existing route. Request 
 
 ## Testing
 Run `node tests/portal-nlp.test.cjs`. After deploying a preview, sign in as a student and try Grade Slip, regiform, Taglish questions, request status, appointment date, support, and unknown questions. Confirm action buttons open the appropriate route. Test two different student accounts, rapid question changes, logout during a status lookup, and database failure. Verify registration form assistant responses and existing staff/booking workflows. Browser integration checks are required before merging.
+
+## Appointment policy understanding
+
+The NLP recognizes booking day, weekday/weekend requests, explicit ISO dates, Philippine-local today/tomorrow, AM/PM and unambiguous 24-hour times, lunch overlap, and the latest permissible start. Time settings are taken from `PortalAppointmentService` when loaded. Monday–Friday follows the weekday date picker. It gives guidance only, never promises live capacity or official holiday hours, and does not submit a booking. Ambiguous times request clarification. Scheduling follow-ups remain scoped to the signed-in account and active/restored chat. Published FAQs cannot override recognized scheduler rules. Run `npm run test:nlp` for regression and scheduling tests.
