@@ -37,6 +37,84 @@ const createPortalNlp = function makeNlp(){
     return null;
   };
   const result=(intent,route,label,answer,service=null)=>({intent,route,label,answer,service:service?.name??null});
+  // Use the same time constants as the booking UI; defaults mirror the scheduler
+  // when this pure NLP module is loaded by Node tests.
+  const defaultHours=Object.freeze({OPERATING_START:"08:00",OPERATING_END:"17:00",LATEST_START:"16:00",LUNCH_START:"12:00",LUNCH_END:"13:00",SLOT_MINUTES:60});
+  const bookingHours=()=>({...defaultHours,...(typeof window!=="undefined"?window.PortalAppointmentService:null)});
+  const minutes=time=>{const [h,m]=time.split(":").map(Number);return h*60+m;};
+  const clock=m=>{const h=Math.floor(m/60);return (h%12||12)+":"+String(m%60).padStart(2,"0")+" "+(h>=12?"PM":"AM");};
+  const weekdayNames=["sunday","monday","tuesday","wednesday","thursday","friday","saturday"];
+  const weekendPattern=/\b(?:weekends?|saturdays?|sundays?|sat|sun|sabado|linggo)\b/;
+  const weekdayPattern=/\b(?:weekdays?|mondays?|tuesdays?|wednesdays?|thursdays?|fridays?|mon|tue|wed|thu|fri|lunes|martes|miyerkules|huwebes|biyernes)\b/;
+  const hoursPattern=/\b(?:office hours?|business hours?|opening hours?|operating hours?|booking hours?|appointment hours?|office days?|operating days?|what days?|which days?|what time (?:can|does|is|do)|when (?:can|does|is|do) (?:i book|i schedule|the office|you open)|open ba|anong oras (?:bukas|pwede|puwede)|kailan (?:bukas|pwede|puwede)|oras ng opisina|lunch(?: break)?|tanghali|noon|midnight|after hours?)\b/;
+  const schedulePattern=/\b(?:book(?:ing)?|appointment(?:s)?|schedul(?:e|ing)|reschedul(?:e|ing)|reserve|visit|office|registrar|walk in|magpa schedule|magbook|mag book|iskedyul|magpa appointment)\b/;
+  const timePattern=/\b(\d{1,2})(?::(\d{2}))?\s*(a\.?\s*m\.?|p\.?\s*m\.?)(?=\s|[?.!,;]|$)/gi;
+  const bareTimePattern=/\b(?:at|around|by|ng|alas)\s+(\d{1,2})(?::(\d{2}))?(?![\d:])\b/i;
+  const time24Pattern=/(?<![\d:])(\d{1,2}):(\d{2})(?![\d:])/g;
+  const datePattern=/\b(\d{4})-(\d{2})-(\d{2})\b/g;
+  const relativePattern=/\b(?:today|tomorrow|ngayon|bukas)\b/;
+  function readTimes(question){
+    const raw=String(question).toLowerCase(), found=[];
+    const consumed=[];
+    for(const match of raw.matchAll(timePattern)){
+      const h=Number(match[1]),m=Number(match[2]||0);
+      consumed.push([match.index,match.index+match[0].length]);
+      if(h<1||h>12||m>59){found.push({invalid:true});continue;}
+      found.push({value:(h%12+(/p/.test(match[3])?12:0))*60+m,index:match.index});
+    }
+    for(const match of raw.matchAll(time24Pattern)){
+      if(consumed.some(([a,b])=>match.index>=a&&match.index<b))continue;
+      const h=Number(match[1]),m=Number(match[2]);
+      // 08:30 and 18:30 are unambiguous 24-hour times; 8:30 needs AM/PM.
+      if(h>23||m>59){found.push({invalid:true});continue;}
+      if(match[1].length===2&&(h===0||h>=13||match[1][0]==="0"))found.push({value:h*60+m,index:match.index});
+      else found.push({ambiguous:true});
+    }
+    if(!found.length&&bareTimePattern.test(raw))found.push({ambiguous:true});
+    if(/\bnoon\b/i.test(raw))found.push({value:720,index:raw.indexOf("noon")});
+    if(/\bmidnight\b/i.test(raw))found.push({value:0,index:raw.indexOf("midnight")});
+    return found;
+  }
+  function manilaDay(offset=0){
+    const parts=new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Manila",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(new Date());
+    const get=type=>Number(parts.find(p=>p.type===type).value);
+    return new Date(Date.UTC(get("year"),get("month")-1,get("day")+offset)).getUTCDay();
+  }
+  function schedulingSignal(question){
+    const q=normalize(question);
+    return weekendPattern.test(q)||weekdayPattern.test(q)||hoursPattern.test(q)||relativePattern.test(q)||readTimes(question).length>0||Array.from(String(question).matchAll(datePattern)).length>0||/\b(?:morning|afternoon|evening|night|umaga|hapon|gabi)\b/.test(q);
+  }
+  function policyAnswer(question,q){
+    const p=bookingHours(), start=minutes(p.OPERATING_START), end=minutes(p.OPERATING_END), latest=minutes(p.LATEST_START), lunchStart=minutes(p.LUNCH_START), lunchEnd=minutes(p.LUNCH_END), duration=p.SLOT_MINUTES;
+    const hours="Portal appointments are available Monday to Friday, "+clock(start)+"–"+clock(end)+" (Philippine time), excluding the "+clock(lunchStart)+"–"+clock(lunchEnd)+" lunch break. Each appointment lasts "+(duration===60?"one hour":duration+" minutes")+"; the latest start is "+clock(latest)+".";
+    const raw=String(question), days=[], issues=[];
+    for(const match of raw.matchAll(datePattern)){
+      const y=Number(match[1]),m=Number(match[2]),d=Number(match[3]),date=new Date(Date.UTC(y,m-1,d));
+      if(date.getUTCFullYear()!==y||date.getUTCMonth()!==m-1||date.getUTCDate()!==d){issues.push("Please provide a valid calendar date.");continue;}
+      days.push(date.getUTCDay());
+    }
+    if(/\b(?:today|ngayon)\b/.test(q))days.push(manilaDay());
+    // "bukas" also means open in Filipino; only English tomorrow is interpreted as a date here.
+    if(/\btomorrow\b/.test(q)||/\b(?:sa|ng) bukas\b/.test(q))days.push(manilaDay(1));
+    const weekend=weekendPattern.test(q)||days.some(d=>d===0||d===6);
+    const weekday=weekdayPattern.test(q)||days.some(d=>d>0&&d<6);
+    if(weekend&&weekday)issues.push("Saturday and Sunday are unavailable; Monday through Friday are eligible appointment days.");
+    else if(weekend)issues.push("Unfortunately, appointments are not available on Saturdays or Sundays. Please choose a weekday.");
+    else if(weekday)issues.push("Your requested weekday is within the permitted appointment days.");
+    const times=readTimes(question);
+    for(const t of times){
+      if(t.invalid){issues.push("Please enter a valid appointment time.");continue;}
+      if(t.ambiguous){issues.push("Please clarify whether your preferred time is AM or PM.");continue;}
+      const v=t.value,finish=v+duration;
+      if(v<start||v>=end||v>latest||finish>end)issues.push(clock(v)+" is outside the permitted appointment start times.");
+      else if(v<lunchEnd&&finish>lunchStart)issues.push("A "+clock(v)+" appointment would overlap the lunch break, so that time is unavailable.");
+      else if(/\b(?:after|past|later than)\s*$/.test(raw.slice(0,t.index).toLowerCase())&&v>=latest)issues.push("Appointments cannot start after "+clock(latest)+".");
+      else issues.push(clock(v)+" is within the permitted appointment start times, subject to actual availability.");
+    }
+    if(!times.length&&/\b(?:evening|night|gabi|after hours?)\b/.test(q))issues.push("Evening and after-hours appointments are unavailable.");
+    if(/\b(?:holiday|holidays|public holiday|suspension|suspended)\b/.test(q))issues.push("Check published Announcements for holidays or special closures; normal weekday hours do not guarantee that the office is open on a particular date.");
+    return [...new Set(issues),hours,"Choose an available date and time in Academic Services. Eligibility under these rules does not guarantee a free slot or official office opening; the booking form and published announcements are the final guide."].join("\n\n");
+  }
   function classify(question){
     const q=normalize(question);
     const help=(intent,answer)=>result(intent,"help","Open Help",answer);
@@ -51,12 +129,22 @@ const createPortalNlp = function makeNlp(){
     if(any(q,["forgot password","reset password","change password","login problem","password","forgot my password"]))return result("account","settings","Open Settings","Use Settings to manage your password while signed in. If you cannot sign in, choose Forgot Password on the login page and follow the email link.");
     if(any(q,["edit profile","update profile","my profile","change name","change my name","student number"]))return result("profile","profile","Open My Profile","Open My Profile to view or edit the fields available to your account. Official university records must be corrected through the appropriate office.");
     if(any(q,["announcement","announcements","enrollment schedule","when is enrollment","enrollment date","next term","pasukan"]))return result("announcements","announcements","View Announcements","Check published Announcements for university advisories. Confirm official enrollment dates with the registrar.");
-    const appointment=any(q,["appointment","booking","schedule","iskedyul"]);
+    const appointment=any(q,["appointment","booking","schedule","iskedyul"])||schedulePattern.test(q);
     const change=any(q,["cancel","reschedule","modify","edit","change","kansela","palitan","ilipat","baguhin","move"]);
-    if(change&&(appointment||service||any(q,["request","document","application"])))return requests("change_request","Open My Request and inspect the available actions for your request or appointment. If the action is unavailable, contact support. The assistant will not change or cancel a booking automatically.",service);
+    if(change&&(appointment||service||any(q,["request","document","application"]))) {
+      const policy=appointment&&schedulingSignal(question)?"\n\n"+policyAnswer(question,q):"";
+      return requests("change_request","Open My Request and inspect the available actions for your request or appointment. If the action is unavailable, contact support. The assistant will not change or cancel a booking automatically."+policy,service);
+    }
     const timing=kind==="processing_time";
     const status=any(q,["status","track","progress","ready","tapos na","pwede na kunin","released","approved","pending","nasaan","kumusta","handa na","nakuha","update on","available na","na release na","na approve na","ready na","na process na","may update","na submit na"]);
     const own=any(q,["my","ko","akin","aking","request","application","submitted","booked"]);
+    // Explicit schedule constraints take precedence over generic booking or document guidance,
+    // but never replace a personal status lookup, fee, requirement or processing-time question.
+    const policyQuery=(appointment||hoursPattern.test(q)||Boolean(service&&schedulingSignal(question)))
+      &&(schedulingSignal(question)||/\b(?:when can i book|when can i schedule|available days|available times)\b/.test(q))
+      &&!status&&!timing&&!["fees","requirements","comparison","purpose"].includes(kind)
+      &&!/\b(?:when is my appointment|what time is my appointment|kailan ang appointment ko|anong oras ang appointment ko)\b/.test(q);
+    if(policyQuery)return result("appointment_policy",service?.route||"services",service?"Open "+service.name:"Explore services",policyAnswer(question,q),service);
     if(timing&&!status)return requests("processing_time","Processing time depends on staff review. The portal does not promise a release date; check My Request for the recorded status.",service);
     if((status||(appointment&&own&&any(q,["when","kailan","what time","anong oras"])))&&(own||service||appointment))return requests(appointment?"appointment_status":"request_status","Open My Request to see the latest recorded status of your own "+(appointment?"appointments.":"document requests."),service);
     if(hits.length>1&&kind==="comparison")return result("comparison","services","Explore services",withSource(hits.map(s=>definitions[s.name]).join("\n\n")+"\nChoose the document that fits your need from Services."));
@@ -81,7 +169,7 @@ const createPortalNlp = function makeNlp(){
     if(any(q,["hello","hi","good morning","good day","kumusta","kamusta","salamat","thank you"])&&q.split(" ").length<=4)return result("greeting","services","Explore services","Hello! I can help you find academic services, check your requests, or contact support. What do you need?");
     return help("unknown",fallback);
   }
-  return Object.freeze({classify,normalize,fallback,introduction});
+  return Object.freeze({classify,normalize,fallback,introduction,schedulingSignal});
 };
 if (typeof module !== "undefined" && module.exports) module.exports = createPortalNlp();
 else window.PortalNLP = createPortalNlp();
