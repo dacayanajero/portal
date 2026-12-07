@@ -80,13 +80,15 @@ window.initializeGradeSlip = () => {
 
   function updateSchedule() {
     updatePurpose();
-    dateField.min = localDateString();
+    dateField.min = window.PortalAppointmentService?.manilaDate?.() || localDateString();
+    if(window.PortalAppointmentPolicy){const p=window.PortalAppointmentPolicy.get();startTimeField.min=p.OPERATING_START;startTimeField.max=p.LATEST_START;startTimeField.step="60";}
     const range = timeRange();
     endTimeField.value = range ? `${formatTime(range.end)}${range.nextDay ? " (next day)" : ""}` : "";
-    timeRangeLabel.textContent = range ? `${range.label} · 1 hour` : "Available hours: 8:00 AM–5:00 PM. The last appointment starts at 4:00 PM. 12:00 PM–1:00 PM is unavailable.";
+    timeRangeLabel.textContent = range ? `${range.label} · 1 hour` : (window.PortalAppointmentPolicy?(window.PortalAppointmentPolicy.isReady()?window.PortalAppointmentPolicy.summary():"Appointment policy unavailable. Refresh and try again."):"Available hours: 8:00 AM–5:00 PM. The last appointment starts at 4:00 PM. 12:00 PM–1:00 PM is unavailable.");
     timeRangeLabel.classList.toggle("has-time", Boolean(range));
   }
 
+  document.addEventListener("portal:appointmentpolicychanged", updateSchedule);
   function requestDetails() {
     const data = values(true);
     if (data.purpose === "Other") data.purpose = data.otherPurpose;
@@ -262,11 +264,11 @@ window.initializeGradeSlip = () => {
       }
       if (input.name === "appointmentDate" && value) {
         if (!formatDate(value) || value < dateField.min) input.setCustomValidity("Choose an appointment date today or later.");
-        else if (window.PortalWeekdayDatePicker?.isWeekend(value)) input.setCustomValidity("Appointments are available Monday to Friday only.");
+        else if (window.PortalWeekdayDatePicker?.isWeekend(value)) input.setCustomValidity("Choose a date permitted by the current appointment policy.");
       }
       if (input.name === "appointmentStart" && value) {
-        if (window.PortalAppointmentService?.startOverlapsLunch(value)) input.setCustomValidity("12:00 PM–1:00 PM is unavailable. Choose another start time.");
-        else if (!timeRange()) input.setCustomValidity("Choose a start time from 8:00 AM to 4:00 PM so the one-hour appointment ends by 5:00 PM.");
+        if (window.PortalAppointmentService?.startOverlapsLunch(value)) input.setCustomValidity("This start time overlaps the configured lunch break.");
+        else if (!timeRange()) input.setCustomValidity("Choose a one-hour slot within the current appointment hours.");
       }
       const valid = input.checkValidity() && (input !== startTimeField || Boolean(timeRange()));
       if (mark) input.setAttribute("aria-invalid", String(!valid));
@@ -279,7 +281,7 @@ window.initializeGradeSlip = () => {
   function showInvalid(step, input) {
     showStep(step, false, false);
     const label = form.querySelector(`label[for="${input.id}"]`).textContent.trim();
-    errorMessage.textContent = `${label}: ${input.validationMessage || "Choose an available appointment start time outside the 12:00 PM–1:00 PM lunch break."}`;
+    errorMessage.textContent = `${label}: ${input.validationMessage || "Choose a start time outside the configured lunch break."}`;
     errorMessage.hidden = false;
     const foldedSection = input.closest("details");
     if (foldedSection) foldedSection.open = true;

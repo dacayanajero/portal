@@ -1,0 +1,36 @@
+-- Apply after patch 11. Keep existing administrator-only write RLS.
+begin;
+insert into public.app_settings(key,value) values ('lunch_start','"12:00"'::jsonb),('lunch_end','"13:00"'::jsonb)
+on conflict(key) do nothing;
+-- Enforce well-formed values and a fixed one-hour duration; opening/closing
+-- consistency is checked below by a deferred trigger at transaction end.
+create or replace function public.portal_validate_appointment_policy()
+returns trigger language plpgsql security invoker set search_path='' as $$
+declare
+  os time; oe time; ls time; bs time; be time; days jsonb; cap integer; slot integer; day jsonb;
+begin
+  select (value #>> '{}')::time into os from public.app_settings where key='operating_start';
+  select (value #>> '{}')::time into oe from public.app_settings where key='operating_end';
+  select (value #>> '{}')::time into ls from public.app_settings where key='latest_start';
+  select (value #>> '{}')::time into bs from public.app_settings where key='lunch_start';
+  select (value #>> '{}')::time into be from public.app_settings where key='lunch_end';
+  select value into days from public.app_settings where key='operating_days';
+  select (value #>> '{}')::integer into cap from public.app_settings where key='appointment_capacity';
+  select (value #>> '{}')::integer into slot from public.app_settings where key='slot_minutes';
+  if os is null or oe is null or ls is null or bs is null or be is null or os>ls or ls>=oe or oe-ls<interval '1 hour' or bs>be
+     or cap is null or cap<1 or slot is distinct from 60 or days is null or jsonb_typeof(days)<>'array' then
+    raise exception 'Invalid appointment policy';
+  end if;
+  if jsonb_array_length(days)=0 then raise exception 'Select at least one operating day'; end if;
+  for day in select * from jsonb_array_elements(days) loop
+    if jsonb_typeof(day)<>'number' or day #>> '{}' !~ '^[1-7]$' then raise exception 'Invalid ISO operating day'; end if;
+  end loop;
+  -- Browser settings are minute precision; reject seconds to avoid divergent interpretation.
+  if exists(select 1 from public.app_settings where key in ('operating_start','operating_end','latest_start','lunch_start','lunch_end') and (jsonb_typeof(value)<>'string' or value #>> '{}' !~ '^([01][0-9]|2[0-3]):[0-5][0-9]$')) then raise exception 'Use HH:MM time values'; end if;
+  return null;
+end $$;
+revoke execute on function public.portal_validate_appointment_policy() from public,anon,authenticated;
+drop trigger if exists appointment_policy_validate on public.app_settings;
+create constraint trigger appointment_policy_validate after insert or update or delete on public.app_settings
+deferrable initially deferred for each row execute function public.portal_validate_appointment_policy();
+commit;

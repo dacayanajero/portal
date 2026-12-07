@@ -20,6 +20,7 @@
   function isWeekend(value) {
     const date = parseDate(value);
     if (!date) return false;
+    if(window.PortalAppointmentPolicy)return !window.PortalAppointmentPolicy.availableDate(value);
     const day = date.getDay();
     return day === 0 || day === 6;
   }
@@ -27,8 +28,8 @@
   function firstAvailable(value) {
     const date = parseDate(value);
     if (!date) return null;
-    while (date.getDay() === 0 || date.getDay() === 6) date.setDate(date.getDate() + 1);
-    return date;
+    for(let attempts=0;attempts<366;attempts++){if(!isWeekend(localDateString(date)))return date;date.setDate(date.getDate()+1);}
+    return null;
   }
 
   function attach(input, button) {
@@ -150,8 +151,8 @@
       for (let day = 1; day <= daysInMonth; day += 1) {
         const date = new Date(viewYear, viewMonth, day);
         const value = localDateString(date);
-        const weekend = date.getDay() === 0 || date.getDay() === 6;
-        const disabled = weekend || value < minString;
+        const weekend = isWeekend(value);
+        const disabled = weekend || value < minString || (window.PortalAppointmentPolicy && !window.PortalAppointmentPolicy.isReady());
         const cell = document.createElement("button");
         cell.type = "button";
         cell.className = "weekday-picker-day";
@@ -176,7 +177,7 @@
 
       const footer = document.createElement("p");
       footer.className = "weekday-picker-note";
-      footer.textContent = "Appointments are available Monday-Friday only.";
+      footer.textContent = window.PortalAppointmentPolicy ? (window.PortalAppointmentPolicy.isReady()?window.PortalAppointmentPolicy.summary():"Appointment policy unavailable. Refresh and try again.") : "Appointments are available Monday-Friday only.";
 
       popup.append(header, week, grid, footer);
     }
@@ -207,6 +208,7 @@
       else open();
     });
     document.addEventListener("portal:pagechange", () => close(false));
+    document.addEventListener("portal:appointmentpolicychanged",()=>{if(popup)render();});
   }
 
   window.PortalWeekdayDatePicker = Object.freeze({ attach, isWeekend, parseDate, localDateString });

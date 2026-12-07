@@ -62,6 +62,7 @@
   async function respond(question) {
     const stamp=++turn,owner=currentAccount()?.accountNumber;
     try{await window.PortalFAQService?.refresh?.();}catch{}
+    try{await window.PortalAppointmentPolicy?.refresh();}catch{}
     if(stamp!==turn||currentAccount()?.accountNumber!==owner)return {...engine.classify(""),answer:"Your question or session changed. Please try again."};
     const result=interpret(question);
     remember(result,owner);
