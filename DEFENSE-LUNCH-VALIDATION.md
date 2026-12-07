@@ -1,0 +1,3 @@
+# Server-side lunch validation
+
+Apply patch 11 on staging after patch 5. Default 12:00–13:00 matches current UI/NLP. An appointment ending at noon or starting at 13:00 is permitted subject to other restrictions. One-hour slots, capacity, Manila timezone, closed dates and transaction lock remain unchanged. Run tests/sql/lunch_validation.sql on a staging copy with current weekday and business-hour settings; manually verify direct student request RPC and staff reschedule both reject overlapping lunch. Existing rows are not rewritten. Apply before dynamic policy patch 12. No live SQL was executed.
