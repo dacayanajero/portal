@@ -21,13 +21,17 @@
     const minutes = document.createElement("select");
     minutes.setAttribute("aria-label", "Appointment minute");
     const time = (hour, minute) => `${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")}`;
-    const available = (value) => value >= input.min && value <= input.max
-      && !window.PortalAppointmentService.startOverlapsLunch(value);
-    for (let hour = 8; hour <= 16; hour += 1) {
-      const option = new Option(`${hour % 12 || 12} ${hour >= 12 ? "PM" : "AM"}${hour === 12 ? " — Lunch break" : ""}`, String(hour));
-      option.disabled = !available(time(hour, 0));
-      hours.add(option);
+    const available = (value) => window.PortalAppointmentPolicy ? window.PortalAppointmentPolicy.isReady() && window.PortalAppointmentPolicy.validStart(value) : value >= input.min && value <= input.max && !window.PortalAppointmentService.startOverlapsLunch(value);
+    function rebuildHours(){
+      hours.replaceChildren();
+      const first=Number(input.min.slice(0,2)),last=Number(input.max.slice(0,2));
+      for(let hour=first;hour<=last;hour++){
+        const option=new Option(`${hour%12||12} ${hour>=12?"PM":"AM"}`,String(hour));
+        option.disabled=!Array.from({length:60},(_,m)=>m).some(m=>available(time(hour,m)));
+        hours.add(option);
+      }
     }
+    rebuildHours();
     for (let minute = 0; minute < 60; minute += 1) {
       minutes.add(new Option(String(minute).padStart(2, "0"), String(minute)));
     }
@@ -49,7 +53,7 @@
       for (const option of minutes.options) {
         option.disabled = !available(time(Number(hours.value), Number(option.value)));
       }
-      if (minutes.selectedOptions[0]?.disabled) minutes.value = "0";
+      if (minutes.selectedOptions[0]?.disabled) minutes.value = [...minutes.options].find(o=>!o.disabled)?.value ?? "";
     }
 
     function close(focus = false) {
@@ -61,7 +65,11 @@
 
     function open() {
       if (input.disabled) return;
-      const value = available(input.value) ? input.value : input.min;
+      rebuildHours();
+      if(window.PortalAppointmentPolicy)note.textContent=window.PortalAppointmentPolicy.isReady()?window.PortalAppointmentPolicy.summary():"Appointment policy unavailable. Refresh and try again.";
+      const first=[...hours.options].find(o=>!o.disabled);
+      const firstMinute=first?Array.from({length:60},(_,m)=>m).find(m=>available(time(Number(first.value),m))):undefined;
+      const value=available(input.value)?input.value:firstMinute!==undefined?time(Number(first.value),firstMinute):input.min;
       const [hour, minute] = value.split(":").map(Number);
       hours.value = String(hour);
       minutes.value = String(minute);
@@ -102,6 +110,7 @@
     });
     document.addEventListener("portal:pagechange", () => close());
     document.addEventListener("portal:accountchange", () => close());
+    document.addEventListener("portal:appointmentpolicychanged",()=>close());
   }
 
   window.PortalAppointmentTimePicker = Object.freeze({ attach });

@@ -40,7 +40,7 @@ const createPortalNlp = function makeNlp(){
   // Use the same time constants as the booking UI; defaults mirror the scheduler
   // when this pure NLP module is loaded by Node tests.
   const defaultHours=Object.freeze({OPERATING_START:"08:00",OPERATING_END:"17:00",LATEST_START:"16:00",LUNCH_START:"12:00",LUNCH_END:"13:00",SLOT_MINUTES:60});
-  const bookingHours=()=>({...defaultHours,...(typeof window!=="undefined"?window.PortalAppointmentService:null)});
+  const bookingHours=()=>({...defaultHours,OPERATING_DAYS:[1,2,3,4,5],CLOSED_DATES:[],...(typeof window!=="undefined"?(window.PortalAppointmentPolicy?.get()||window.PortalAppointmentService):null)});
   const minutes=time=>{const [h,m]=time.split(":").map(Number);return h*60+m;};
   const clock=m=>{const h=Math.floor(m/60);return (h%12||12)+":"+String(m%60).padStart(2,"0")+" "+(h>=12?"PM":"AM");};
   const weekdayNames=["sunday","monday","tuesday","wednesday","thursday","friday","saturday"];
@@ -86,32 +86,39 @@ const createPortalNlp = function makeNlp(){
   }
   function policyAnswer(question,q){
     const p=bookingHours(), start=minutes(p.OPERATING_START), end=minutes(p.OPERATING_END), latest=minutes(p.LATEST_START), lunchStart=minutes(p.LUNCH_START), lunchEnd=minutes(p.LUNCH_END), duration=p.SLOT_MINUTES;
-    const hours="Portal appointments are available Monday to Friday, "+clock(start)+"–"+clock(end)+" (Philippine time), excluding the "+clock(lunchStart)+"–"+clock(lunchEnd)+" lunch break. Each appointment lasts "+(duration===60?"one hour":duration+" minutes")+"; the latest start is "+clock(latest)+".";
+    if(typeof window!=="undefined"&&window.PortalAppointmentPolicy&&!window.PortalAppointmentPolicy.isReady())return "I cannot verify the current appointment policy right now. Please refresh or contact the office.";
+    const names=["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"];
+    const dayText=p.OPERATING_DAYS.join(",")==="1,2,3,4,5"?"Monday to Friday":p.OPERATING_DAYS.map(d=>names[d-1]).join(", ");
+    const hours="Portal appointments are available "+dayText+", "+clock(start)+"–"+clock(end)+" (Philippine time)"+(lunchStart<lunchEnd?", excluding the "+clock(lunchStart)+"–"+clock(lunchEnd)+" lunch break":"")+". Each appointment lasts "+(duration===60?"one hour":duration+" minutes")+"; the latest start is "+clock(latest)+".";
     const raw=String(question), days=[], issues=[];
     for(const match of raw.matchAll(datePattern)){
       const y=Number(match[1]),m=Number(match[2]),d=Number(match[3]),date=new Date(Date.UTC(y,m-1,d));
       if(date.getUTCFullYear()!==y||date.getUTCMonth()!==m-1||date.getUTCDate()!==d){issues.push("Please provide a valid calendar date.");continue;}
       days.push(date.getUTCDay());
+      if(p.CLOSED_DATES.includes(match[0]))issues.push("The office is closed on "+match[0]+".");
     }
     if(/\b(?:today|ngayon)\b/.test(q))days.push(manilaDay());
     // "bukas" also means open in Filipino; only English tomorrow is interpreted as a date here.
     if(/\btomorrow\b/.test(q)||/\b(?:sa|ng) bukas\b/.test(q))days.push(manilaDay(1));
-    const weekend=weekendPattern.test(q)||days.some(d=>d===0||d===6);
-    const weekday=weekdayPattern.test(q)||days.some(d=>d>0&&d<6);
-    if(weekend&&weekday)issues.push("Saturday and Sunday are unavailable; Monday through Friday are eligible appointment days.");
-    else if(weekend)issues.push("Unfortunately, appointments are not available on Saturdays or Sundays. Please choose a weekday.");
-    else if(weekday)issues.push("Your requested weekday is within the permitted appointment days.");
+    const dayPatterns=[/\b(?:sundays?|sun|linggo)\b/,/\b(?:mondays?|mon|lunes)\b/,/\b(?:tuesdays?|tue|martes)\b/,/\b(?:wednesdays?|wed|miyerkules)\b/,/\b(?:thursdays?|thu|huwebes)\b/,/\b(?:fridays?|fri|biyernes)\b/,/\b(?:saturdays?|sat|sabado)\b/];
+    dayPatterns.forEach((rx,i)=>{if(rx.test(q))days.push(i);});
+    if(/\bweekends?\b/.test(q))days.push(0,6);
+    if(/\bweekdays?\b/.test(q))days.push(1,2,3,4,5);
+    const asked=[...new Set(days.map(d=>d||7))],allowed=asked.filter(d=>p.OPERATING_DAYS.includes(d)),blocked=asked.filter(d=>!p.OPERATING_DAYS.includes(d));
+    if(blocked.length&&p.OPERATING_DAYS.join(",")==="1,2,3,4,5"&&blocked.every(d=>d>=6))issues.push("Unfortunately, appointments are not available on Saturdays or Sundays. Please choose a weekday.");
+    else if(blocked.length)issues.push("Appointments are not available on "+blocked.map(d=>names[d-1]).join(", ")+".");
+    if(allowed.length)issues.push("Eligible requested days: "+allowed.map(d=>names[d-1]).join(", ")+", subject to closures and availability.");
     const times=readTimes(question);
     for(const t of times){
       if(t.invalid){issues.push("Please enter a valid appointment time.");continue;}
       if(t.ambiguous){issues.push("Please clarify whether your preferred time is AM or PM.");continue;}
       const v=t.value,finish=v+duration;
       if(v<start||v>=end||v>latest||finish>end)issues.push(clock(v)+" is outside the permitted appointment start times.");
-      else if(v<lunchEnd&&finish>lunchStart)issues.push("A "+clock(v)+" appointment would overlap the lunch break, so that time is unavailable.");
+      else if(lunchStart<lunchEnd&&v<lunchEnd&&finish>lunchStart)issues.push("A "+clock(v)+" appointment would overlap the lunch break, so that time is unavailable.");
       else if(/\b(?:after|past|later than)\s*$/.test(raw.slice(0,t.index).toLowerCase())&&v>=latest)issues.push("Appointments cannot start after "+clock(latest)+".");
       else issues.push(clock(v)+" is within the permitted appointment start times, subject to actual availability.");
     }
-    if(!times.length&&/\b(?:evening|night|gabi|after hours?)\b/.test(q))issues.push("Evening and after-hours appointments are unavailable.");
+    if(!times.length&&/\b(?:evening|night|gabi|after hours?)\b/.test(q))issues.push("Please specify a start time within the current hours below.");
     if(/\b(?:holiday|holidays|public holiday|suspension|suspended)\b/.test(q))issues.push("Check published Announcements for holidays or special closures; normal weekday hours do not guarantee that the office is open on a particular date.");
     return [...new Set(issues),hours,"Choose an available date and time in Academic Services. Eligibility under these rules does not guarantee a free slot or official office opening; the booking form and published announcements are the final guide."].join("\n\n");
   }

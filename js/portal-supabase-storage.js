@@ -194,6 +194,10 @@
       date: a.appointmentDate, start: a.appointmentStart, end: a.appointmentEnd,
     } : null;
     if (hasDate && (!appointment.start || !appointment.end)) throw new Error("Choose an appointment time.");
+    if (appointment && window.PortalAppointmentPolicy) {
+      await window.PortalAppointmentPolicy.refresh();
+      validateSlot(appointment.date,appointment.start,appointment.end);
+    }
     // The database function creates both rows in one transaction. A failed
     // appointment cannot leave behind an orphan document request.
     const result = await api.submitRequest({ documentType, purpose: String(purpose).trim(), details: a, appointment });
@@ -352,14 +356,21 @@
       ["Pending Confirmation", "Scheduled", "Checked In"].includes(r.status) &&
       baseAppointments.toMinutes(r.start) < baseAppointments.toMinutes(end) &&
       baseAppointments.toMinutes(start) < baseAppointments.toMinutes(r.end)).length;
-    return { booked, capacity: 1, remaining: Math.max(0, 1 - booked),
-      status: booked ? "Fully Booked" : "Available (subject to confirmation)" };
+    const cap=window.PortalAppointmentPolicy?.get().DEFAULT_CAPACITY ?? 1;
+    return { booked, capacity: cap, remaining: Math.max(0, cap - booked),
+      status: booked>=cap ? "Fully Booked" : "Available (subject to confirmation)" };
   }
   function validateSlot(date, start, end) {
     if (!baseAppointments.validDate(date) || !baseAppointments.validTime(start) || !baseAppointments.validTime(end)) {
       throw new Error("Select a valid appointment date and time.");
     }
     if (date < baseAppointments.manilaDate()) throw new Error("Choose a future appointment date.");
+    if (window.PortalAppointmentPolicy) {
+      const policy=window.PortalAppointmentPolicy.requireReady();
+      if(!window.PortalAppointmentPolicy.availableDate(date,policy))throw new Error("The office does not accept appointments on this date.");
+      if(!window.PortalAppointmentPolicy.validStart(start,policy)||baseAppointments.toMinutes(end)-baseAppointments.toMinutes(start)!==60)throw new Error("Choose an eligible one-hour slot within the current appointment policy.");
+      return true;
+    }
     if (baseAppointments.toMinutes(end) - baseAppointments.toMinutes(start) !== baseAppointments.SLOT_MINUTES) {
       throw new Error("Appointments must last one hour.");
     }
@@ -380,6 +391,7 @@
     const values = { status };
     if (reason) values.reason = String(reason);
     if (schedule) {
+      if(window.PortalAppointmentPolicy){await window.PortalAppointmentPolicy.refresh();validateSlot(schedule.date,schedule.start,schedule.end);}
       values.appt_date = schedule.date;
       values.start_time = schedule.start;
       values.end_time = schedule.end;
@@ -393,6 +405,12 @@
   }
   const appointmentAdapter = Object.freeze({
     ...baseAppointments,
+    get OPERATING_START(){return window.PortalAppointmentPolicy?.get().OPERATING_START??baseAppointments.OPERATING_START;},
+    get OPERATING_END(){return window.PortalAppointmentPolicy?.get().OPERATING_END??baseAppointments.OPERATING_END;},
+    get LATEST_START(){return window.PortalAppointmentPolicy?.get().LATEST_START??baseAppointments.LATEST_START;},
+    get LUNCH_START(){return window.PortalAppointmentPolicy?.get().LUNCH_START??baseAppointments.LUNCH_START;},
+    get LUNCH_END(){return window.PortalAppointmentPolicy?.get().LUNCH_END??baseAppointments.LUNCH_END;},
+    get DEFAULT_CAPACITY(){return window.PortalAppointmentPolicy?.get().DEFAULT_CAPACITY??baseAppointments.DEFAULT_CAPACITY;},
     listAll: listAppointments, listForStudent: appointmentsForStudent,
     get: getAppointment, getByRequest, summary: apptSummary, availability, validateSlot,
     sourceInfo: () => ({ available: !lastLoadError, backend: "supabase", error: lastLoadError }),

@@ -119,12 +119,14 @@
 
   function overlapsLunch(start, end) {
     if (!validTime(start) || !validTime(end)) return false;
+    if (window.PortalAppointmentPolicy) return window.PortalAppointmentPolicy.overlaps(start,end);
     return toMinutes(start) < toMinutes(LUNCH_END) && toMinutes(end) > toMinutes(LUNCH_START);
   }
 
   function startOverlapsLunch(start) {
     if (!validTime(start)) return false;
     const startMinutes = toMinutes(start);
+    if (window.PortalAppointmentPolicy) return window.PortalAppointmentPolicy.overlaps(start,fromMinutes(startMinutes+SLOT_MINUTES));
     return startMinutes < toMinutes(LUNCH_END) && startMinutes + SLOT_MINUTES > toMinutes(LUNCH_START);
   }
 
