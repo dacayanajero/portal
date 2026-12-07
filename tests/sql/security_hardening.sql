@@ -17,6 +17,10 @@ begin
   if not has_function_privilege('authenticated','public.auth_role()','EXECUTE') then
     raise exception 'RLS role helper lost';
   end if;
+  if exists (select 1 from pg_class c where c.relnamespace='public'::regnamespace and c.relkind='r'
+    and (has_table_privilege('anon',c.oid,'TRUNCATE') or has_table_privilege('authenticated',c.oid,'TRUNCATE'))) then
+    raise exception 'Browser role can truncate a public table';
+  end if;
   if exists (select 1 from pg_class where relnamespace='public'::regnamespace and relkind='r' and not relrowsecurity) then
     raise exception 'Public table without RLS';
   end if;
