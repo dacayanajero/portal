@@ -6,12 +6,17 @@
   function client() {
     const holder = window.PortalSupabase;
     if (!holder?.configured || !holder.client) {
-      throw new Error("Supabase not configured: fill js/supabase-config.js and check the script paths.");
+      throw new Error("The portal service is unavailable. Please try again later or contact support.");
     }
     return holder.client;
   }
   function fail(error) {
-    if (error) throw Object.assign(new Error(error.message || String(error)), { code: error.code, status: error.status, name: error.name || "Error" });
+    if (error) {
+      const message = error.code === "weak_password" || /password (?:should|must) contain/i.test(error.message || "")
+        ? "Password must contain at least one uppercase letter, one lowercase letter, one number, and one special character."
+        : error.message || String(error);
+      throw Object.assign(new Error(message), { code: error.code, status: error.status, name: error.name || "Error" });
+    }
   }
   async function profile() {
     const sb = client();

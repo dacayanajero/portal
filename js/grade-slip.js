@@ -86,9 +86,20 @@ window.initializeGradeSlip = () => {
     endTimeField.value = range ? `${formatTime(range.end)}${range.nextDay ? " (next day)" : ""}` : "";
     timeRangeLabel.textContent = range ? `${range.label} · 1 hour` : (window.PortalAppointmentPolicy?(window.PortalAppointmentPolicy.isReady()?window.PortalAppointmentPolicy.summary():"Appointment policy unavailable. Refresh and try again."):"Available hours: 8:00 AM–5:00 PM. The last appointment starts at 4:00 PM. 12:00 PM–1:00 PM is unavailable.");
     timeRangeLabel.classList.toggle("has-time", Boolean(range));
+    const policy=window.PortalAppointmentPolicy;
+    if(policy?.slotState){
+      if(dateField.value)void policy.loadAvailability(dateField.value);
+      const state=policy.slotState(dateField.value,startTimeField.value);
+      nextButton.disabled=currentStep===2&&!state.available;
+      submitButton.disabled=submitting||!state.available;
+      stepButtons.find(button=>Number(button.dataset.gradeStep)===3).disabled=!state.available;
+      if(!state.available){timeRangeLabel.textContent=state.message;timeRangeLabel.classList.remove("has-time");}
+      if(currentStep===3&&!state.available&&!submitting){if(confirmation.open)confirmation.close("unavailable");showStep(2,false);}
+    }
   }
 
   document.addEventListener("portal:appointmentpolicychanged", updateSchedule);
+  document.addEventListener("portal:availabilitychanged", updateSchedule);
   function requestDetails() {
     const data = values(true);
     if (data.purpose === "Other") data.purpose = data.otherPurpose;
@@ -269,8 +280,9 @@ window.initializeGradeSlip = () => {
       if (input.name === "appointmentStart" && value) {
         if (window.PortalAppointmentService?.startOverlapsLunch(value)) input.setCustomValidity("This start time overlaps the configured lunch break.");
         else if (!timeRange()) input.setCustomValidity("Choose a one-hour slot within the current appointment hours.");
+        else if(window.PortalAppointmentPolicy?.slotState){const state=window.PortalAppointmentPolicy.slotState(dateField.value,value);if(!state.available)input.setCustomValidity(state.message);}
       }
-      const valid = input.checkValidity() && (input !== startTimeField || Boolean(timeRange()));
+      const valid = input.checkValidity() && (input !== startTimeField || (Boolean(timeRange()) && (!window.PortalAppointmentPolicy?.slotState || window.PortalAppointmentPolicy.slotState(dateField.value,input.value).available)));
       if (mark) input.setAttribute("aria-invalid", String(!valid));
       else input.removeAttribute("aria-invalid");
       if (!valid && !firstInvalid) firstInvalid = input;
@@ -281,7 +293,7 @@ window.initializeGradeSlip = () => {
   function showInvalid(step, input) {
     showStep(step, false, false);
     const label = form.querySelector(`label[for="${input.id}"]`).textContent.trim();
-    errorMessage.textContent = `${label}: ${input.validationMessage || "Choose a start time outside the configured lunch break."}`;
+    errorMessage.textContent = `${label}: ${input.validationMessage || (input === startTimeField && window.PortalAppointmentPolicy?.slotState?.(dateField.value,input.value).message) || "Choose an available appointment date and time."}`;
     errorMessage.hidden = false;
     const foldedSection = input.closest("details");
     if (foldedSection) foldedSection.open = true;
@@ -394,7 +406,7 @@ window.initializeGradeSlip = () => {
         if (!form.elements.requestedSemester.value || form.elements.requestedSemester.value === previousSemester) setFieldValue(form.elements.requestedSemester, input.value);
         previousSemester = input.value;
       }
-      if (input === startTimeField) updateSchedule();
+      if (input === startTimeField || input === dateField) updateSchedule();
       input.setCustomValidity("");
       input.removeAttribute("aria-invalid");
       clearErrors();
@@ -474,7 +486,8 @@ window.initializeGradeSlip = () => {
       submitting = false;
       submitButton.disabled = false;
       confirmation.close("error");
-      errorMessage.textContent = "Request was not saved to Supabase: " + error.message;
+      window.PortalAppointmentPolicy?.invalidateAvailability?.();
+      errorMessage.textContent = "Your request could not be saved: " + error.message;
       errorMessage.hidden = false;
       return;
     }
@@ -482,7 +495,7 @@ window.initializeGradeSlip = () => {
       submitting = false;
       submitButton.disabled = false;
       confirmation.close("error");
-      errorMessage.textContent = "Supabase did not confirm your request. Please sign in and try again.";
+      errorMessage.textContent = "Your request could not be confirmed. Please sign in and try again.";
       errorMessage.hidden = false;
       return;
     }

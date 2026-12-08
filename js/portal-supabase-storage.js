@@ -9,7 +9,7 @@
   const api = window.PortalSupabaseApi;
   const holder = window.PortalSupabase;
   if (!baseRequests || !baseAppointments || !api || !holder?.configured) {
-    throw new Error("Supabase request integration requires the configured client and existing services.");
+    throw new Error("The request service is unavailable. Please try again later or contact support.");
   }
 
   window.PortalSupabaseRequestsActive = true;
@@ -114,7 +114,7 @@
       history: history.length ? history : [{ action: "Request Submitted", previousStatus: "",
         newStatus: row.status, actor: row.student_name, actorRole: "student",
         remarks: "", timestamp: submittedAt }],
-      demo: false, legacyDemo: false, source: "Supabase",
+      demo: false, legacyDemo: false, source: "Portal",
     };
   }
 
@@ -201,10 +201,10 @@
     // The database function creates both rows in one transaction. A failed
     // appointment cannot leave behind an orphan document request.
     const result = await api.submitRequest({ documentType, purpose: String(purpose).trim(), details: a, appointment });
-    if (!result) throw new Error("Supabase did not return a saved request.");
+    if (!result) throw new Error("Your request could not be confirmed. Please try again.");
     const dbId = result.request_id || result.id;
     const ref = result.request_reference_no || result.reference_no;
-    if (!ref) throw new Error("Supabase did not return a request reference.");
+    if (!ref) throw new Error("A request reference could not be generated. Please try again.");
     let saved;
     try {
       await refresh();

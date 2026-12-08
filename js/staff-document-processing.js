@@ -179,7 +179,7 @@ window.initializeStaffDocumentProcessing = () => {
         const checked = control.input.checked;
         const requestId = selected;
         control.input.disabled = true;
-        checkFeedback.textContent = "Saving preparation check to Supabase…";
+        checkFeedback.textContent = "Saving preparation check…";
         $("document-details-feedback").textContent = "";
         try {
           const result = await service.savePreparationCheck(requestId, item.id, checked, actor());
@@ -192,10 +192,10 @@ window.initializeStaffDocumentProcessing = () => {
             control.input.checked = !checked;
             const raw = String(error?.message || error);
             const message = /could not find the function|schema cache|pgrst202/i.test(raw)
-              ? "The Supabase preparation-check function is missing. Run SQL Patch 4 in your Supabase SQL Editor, then reload this page."
+              ? "Preparation checks are temporarily unavailable. Please contact your portal administrator."
               : /permission denied|not authorized|staff sign-in required/i.test(raw)
-                ? "Supabase denied the change. Verify that your signed-in profile is active staff and that SQL Patch 4 was installed. Details: " + raw
-                : "Couldn't save this check to Supabase: " + raw;
+                ? "You do not have permission to save this check. Please sign in with an active staff account or contact your portal administrator."
+                : "Couldn't save this check: " + raw;
             const visibleFeedback = $("document-check-feedback");
             if (visibleFeedback) {
               visibleFeedback.textContent = message;
@@ -266,8 +266,8 @@ window.initializeStaffDocumentProcessing = () => {
   }
   function saved(result) {
     $("document-details-feedback").textContent = result.persisted
-      ? "Saved to Supabase."
-      : "The change was not saved to Supabase.";
+      ? "Saved successfully."
+      : "The change could not be saved.";
   }
   function open(id) {
     try { actor(); } catch { return; }

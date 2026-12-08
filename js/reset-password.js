@@ -35,6 +35,17 @@
   const password = form.querySelector("#new-password");
   const confirmation = form.querySelector("#confirm-password");
   const button = form.querySelector('[type="submit"]');
+  form.addEventListener("click", (event) => {
+    const toggle = event.target.closest("[data-password-target]");
+    if (!toggle || button.disabled) return;
+    const input = form.querySelector(`#${toggle.dataset.passwordTarget}`);
+    const visible = input.type === "password";
+    input.type = visible ? "text" : "password";
+    toggle.setAttribute("aria-pressed", String(visible));
+    const label = input === password ? "new password" : "confirmed password";
+    toggle.setAttribute("aria-label", `${visible ? "Hide" : "Show"} ${label}`);
+    input.focus();
+  });
   form.addEventListener("input", () => {
     confirmation.setCustomValidity("");
     status.textContent = "";
@@ -57,7 +68,7 @@
         } else if (error.code === "same_password") {
           status.textContent = "Choose a password different from your previous password.";
         } else if (error.code === "weak_password") {
-          status.textContent = error.message;
+          status.textContent = "Password must contain at least one uppercase letter, one lowercase letter, one number, and one special character.";
         } else {
           status.textContent = "We couldn't update your password. Please try again.";
         }

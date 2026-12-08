@@ -173,7 +173,7 @@ body:has(#login-screen:not([hidden])) { overflow: hidden; }
 .portal-input[aria-invalid="true"]:focus { outline-color: var(--error); }
 .password-group { margin-bottom: 0; }
 .password-field { position: relative; }
-.password-field input { padding-right: var(--space-16); }
+.password-field input, .password-field .dialog-input { padding-right: var(--space-16); }
 .password-toggle {
   position: absolute;
   display: grid;

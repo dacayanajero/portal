@@ -288,6 +288,21 @@ window.initializePortalLogin = () => {
     }
   });
 
+  document.querySelectorAll("[data-password-target]").forEach((toggle) => {
+    const input = document.getElementById(toggle.dataset.passwordTarget);
+    const setVisible = (visible) => {
+      input.type = visible ? "text" : "password";
+      toggle.setAttribute("aria-pressed", String(visible));
+      toggle.setAttribute("aria-label", visible ? "Hide password" : "Show password");
+    };
+    toggle.addEventListener("click", () => {
+      setVisible(input.type === "password");
+      input.focus();
+    });
+    input.form.addEventListener("reset", () => setVisible(false));
+    input.closest("dialog").addEventListener("close", () => setVisible(false));
+  });
+
   document.querySelectorAll("[data-open-dialog]").forEach((button) => {
     button.addEventListener("click", (event) => {
       if (button.tagName === "A") event.preventDefault();
@@ -320,7 +335,7 @@ window.initializePortalLogin = () => {
     });
 
     dialog.addEventListener("input", (event) => {
-      if (event.target.matches("input")) event.target.removeAttribute("aria-invalid");
+      if (event.target.matches("input:not(#register-name):not(#register-number)")) event.target.removeAttribute("aria-invalid");
       const status = dialog.querySelector(".dialog-status");
       if (!status) return;
       status.textContent = "";
@@ -348,6 +363,10 @@ window.initializePortalLogin = () => {
       status.textContent = "Please agree to the Terms & Conditions to continue.";
     } else if (firstInvalid.validity.typeMismatch) {
       status.textContent = "Please enter a valid email address.";
+    } else if (firstInvalid.id === "register-name") {
+      status.textContent = "Full name must contain only letters, spaces, and hyphens (-).";
+    } else if (firstInvalid.id === "register-number") {
+      status.textContent = "Enter a valid student number with four digits, a hyphen, and six digits.";
     } else if (firstInvalid.validity.tooShort) {
       status.textContent = "Please use a password with at least 8 characters.";
     } else {
@@ -385,6 +404,39 @@ window.initializePortalLogin = () => {
   });
 
   const registerForm = document.querySelector("#register-form");
+  const registrationFields = [
+    { id: "register-name", clean: (value) => value.replace(/[^\p{L}\p{M} -]/gu, ""), message: "Full name must contain only letters, spaces, and hyphens (-)." },
+    { id: "register-number", clean: (value) => value.replace(/[^0-9-]/g, ""), message: "Student number must contain only numbers and a hyphen (-)." },
+  ];
+  registrationFields.forEach(({ id, clean, message }) => {
+    const input = document.getElementById(id);
+    const feedback = document.getElementById(`${id}-error`);
+    input.addEventListener("beforeinput", (event) => {
+      if (!event.isComposing && event.data && clean(event.data) !== event.data) {
+        event.preventDefault();
+        feedback.textContent = message;
+      }
+    });
+    registerForm.addEventListener("input", (event) => {
+      if (event.target !== input || event.isComposing) return;
+      const original = input.value;
+      const filtered = clean(original);
+      const caret = input.selectionStart;
+      if (original !== filtered) {
+        input.value = filtered;
+        if (caret !== null) {
+          const position = clean(original.slice(0, caret)).length;
+          input.setSelectionRange(position, position);
+        }
+      }
+      feedback.textContent = original !== filtered ? message : "";
+      input.setAttribute("aria-invalid", "false");
+    });
+    registerForm.addEventListener("reset", () => {
+      feedback.textContent = "";
+      input.removeAttribute("aria-invalid");
+    });
+  });
   registerForm.addEventListener("submit", async (event) => {
     event.preventDefault();
     if (registrationPending) return;
@@ -418,12 +470,14 @@ window.initializePortalLogin = () => {
       accountInput.value = account.email;
       loginStatus.textContent = account.needsEmailConfirmation
         ? "Account created! Confirm your email, then sign in using your email address and password."
-        : "Account created in Supabase! Sign in with your email address and password.";
+        : "Account created! Sign in with your email address and password.";
       passwordInput.focus();
     } catch (error) {
       const message = String(error?.message || "Unable to create account.");
-      status.textContent = /email rate limit exceeded|over_email_send_rate_limit/i.test(message)
-        ? "Supabase has reached its confirmation-email limit. Please try later, or ask the project administrator to configure custom SMTP under Authentication settings. Do not repeatedly submit the form."
+      status.textContent = error?.code === "weak_password" || /password (?:should|must) contain/i.test(message)
+        ? "Password must contain at least one uppercase letter, one lowercase letter, one number, and one special character."
+        : /email rate limit exceeded|over_email_send_rate_limit/i.test(message)
+        ? "Confirmation emails are temporarily unavailable. Please try again later or contact support. Do not repeatedly submit the form."
         : message;
     } finally {
       registrationPending = false;

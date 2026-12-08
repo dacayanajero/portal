@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>RTU Portal - Supabase smoke test</title>
+  <title>RTU Portal - Connection smoke test</title>
   <style>
     body{max-width:720px;margin:2rem auto;padding:0 1rem;font:16px system-ui,sans-serif;color:#1d2939}
     fieldset{border:1px solid #d0d5dd;border-radius:8px;margin:1rem 0;padding:1rem}
@@ -13,8 +13,8 @@
   </style>
 </head>
 <body>
-  <h1>Supabase end-to-end smoke test</h1>
-  <p><small>Use sample/test accounts only. This page reads and writes REAL records in your Supabase project. Remove it before production.</small></p>
+  <h1>Portal end-to-end smoke test</h1>
+  <p><small>Use sample/test accounts only. This page reads and writes REAL records in your portal database. Remove it before production.</small></p>
   <fieldset>
     <legend>1. API / credentials</legend>
     <button id="connect">Check database connectivity</button>
@@ -29,7 +29,7 @@
   </fieldset>
   <fieldset>
     <legend>Optional: sign up a TEST student with a real email</legend>
-    <small>Uses Supabase Auth; if email verification is enabled, confirm the message before signing in. Student numbers are NOT independently validated by this demo.</small>
+    <small>If email verification is enabled, confirm the message before signing in. Student numbers are NOT independently validated by this demo.</small>
     <label>Test student account number<input id="regnumber" placeholder="TEST-2026-001"></label>
     <label>Full name<input id="regname" placeholder="Test Student"></label>
     <label>Real email address<input id="regemail" type="email" placeholder="your-test-inbox@example.com"></label>
@@ -47,7 +47,7 @@
     <legend>4. Optional: write a real TEST document request</legend>
     <small>Creates a permanent test row in the <code>requests</code> table. You can delete test data later using an admin account.</small>
     <label>Document type<select id="doctype"><option>Grade Slip</option><option>Registration Form</option><option>ID Printing</option></select></label>
-    <label>Purpose<input id="purpose" value="Supabase integration test (test account only)"></label>
+    <label>Purpose<input id="purpose" value="Portal integration test (test account only)"></label>
     <button id="submit">Create TEST request (no appointment)</button>
   </fieldset>
   <h2>Result</h2><pre id="out">Not tested yet.</pre>

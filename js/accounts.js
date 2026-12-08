@@ -18,7 +18,7 @@
 
   function client() {
     const sb = window.PortalSupabase;
-    if (!sb?.configured || !sb.client) throw new Error("Supabase is unavailable. Check the project URL and publishable key.");
+    if (!sb?.configured || !sb.client) throw new Error("The sign-in service is unavailable. Please try again later or contact support.");
     return sb.client;
   }
 
@@ -180,9 +180,11 @@
   async function register({ fullName, accountNumber, email, password, college, program, role = "student" }) {
     if (role !== "student") throw new Error("Staff registration is restricted to administrators.");
     const number = String(accountNumber || "").trim();
-    if (number.length < 3 || number.length > 30) throw new Error("Student number must contain 3–30 characters.");
+    const name = String(fullName || "").trim();
+    if (!name || !/^[\p{L}\p{M} -]+$/u.test(name) || !/\p{L}/u.test(name)) throw new Error("Full name must contain only letters, spaces, and hyphens (-).");
+    if (!/^[0-9]{4}-[0-9]{6}$/.test(number)) throw new Error("Enter a valid student number with four digits, a hyphen, and six digits.");
     if (String(password || "").length < 8 || String(password || "").length > 128) throw new Error("Use a password between 8 and 128 characters.");
-    const result = await window.PortalSupabaseApi.signUpStudent({ fullName, accountNumber: number, email, password, college, program });
+    const result = await window.PortalSupabaseApi.signUpStudent({ fullName: name, accountNumber: number, email, password, college, program });
     // If email confirmation is disabled, Supabase signs in at registration.
     // Return to the login form instead of opening a dashboard unexpectedly.
     if (!result.needsEmailConfirmation) {
@@ -241,7 +243,7 @@
   }
 
   function saveSession(account) {
-    if (!isSessionValid(account, false)) throw new Error("The authenticated Supabase account is unavailable.");
+    if (!isSessionValid(account, false)) throw new Error("Your signed-in account is unavailable. Please sign in again.");
     return { ...currentAccount };
   }
 
@@ -288,7 +290,9 @@
     const { error: checkError } = await sb.auth.signInWithPassword({ email: current.user.email, password: currentPassword });
     if (checkError) throw new Error("Your current password is incorrect.");
     const { error } = await sb.auth.updateUser({ password: newPassword });
-    if (error) throw new Error(error.message);
+    if (error) throw new Error(error.code === "weak_password" || /password (?:should|must) contain/i.test(error.message || "")
+      ? "Password must contain at least one uppercase letter, one lowercase letter, one number, and one special character."
+      : error.message);
     await clearSession();
     document.dispatchEvent(new CustomEvent("portal:sessioninvalidated", {
       detail: { role, accountNumber, message: "Password updated. Sign in with your new password." },

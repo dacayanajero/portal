@@ -103,7 +103,7 @@ window.initializeStaffAnnouncements = () => {
     const saved = await service.save(data, { id: editing?.id, revision: editing?.revision, action, confirmed: action !== "draft", token });
     editing = saved; dirty = false; baseline = JSON.stringify(raw());
     if (editor.open) editor.close();
-    $("announcement-feedback").textContent = action === "publish" ? "Published to the student feed through Supabase." : action === "schedule" ? "Schedule saved in Supabase; the student feed displays it once due." : "Draft saved in Supabase.";
+    $("announcement-feedback").textContent = action === "publish" ? "Published to the student feed." : action === "schedule" ? "Schedule saved; the student feed displays it once due." : "Draft saved.";
     render();
   }
   function ask(title, summary, action, reason = false) {
