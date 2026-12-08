@@ -11,7 +11,7 @@
   const account = () => window.PortalAccounts?.sessionInfo();
   const role = () => account()?.role;
   const clear = () => { generation++; rows = []; staff = []; caps = []; viewer = null; ready = false; error = ""; changed(); };
-  const verify = () => { if (error) throw new Error(error); if (!ready || !viewer) throw new Error("Loading support tickets from Supabase…"); };
+  const verify = () => { if (error) throw new Error(error); if (!ready || !viewer) throw new Error("Loading support tickets…"); };
   const allCaps = ["viewAll","viewAssigned","reply","note","assign","manage","resolve","close","reopen","studentContact","faqView","faqCreate","faqEditOwn","faqManage","faqPublish","faqArchive"];
   async function refresh() {
     const stamp = ++generation;

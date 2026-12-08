@@ -28,7 +28,7 @@
     })();
     loading=task;try{await task;}finally{if(loading===task)loading=null;}
   }
-  function verify(){if(!ready)throw new Error(error||"Loading FAQs from Supabase…");}
+  function verify(){if(!ready)throw new Error(error||"Loading FAQs…");}
   function list(){verify();if(!caps().includes("faqView"))throw new Error("FAQ view permission required.");return clone(working);}
   function get(id){return list().find(r=>r.id===id)||null;}
   function publicList(){verify();return clone(published);}

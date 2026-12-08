@@ -21,13 +21,45 @@
     const minutes = document.createElement("select");
     minutes.setAttribute("aria-label", "Appointment minute");
     const time = (hour, minute) => `${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")}`;
-    const available = (value) => window.PortalAppointmentPolicy ? window.PortalAppointmentPolicy.isReady() && window.PortalAppointmentPolicy.validStart(value) : value >= input.min && value <= input.max && !window.PortalAppointmentService.startOverlapsLunch(value);
+    const dateInput=input.form?.elements.appointmentDate;
+    const slotFeedback=document.createElement("p");
+    slotFeedback.className="field-error";
+    slotFeedback.id=`${input.id}-availability-warning`;
+    slotFeedback.setAttribute("role","status");
+    slotFeedback.setAttribute("aria-live","polite");
+    slotFeedback.hidden=true;
+    input.setAttribute("aria-describedby",`${input.getAttribute("aria-describedby")||""} ${slotFeedback.id}`.trim());
+    input.parentElement.parentElement.append(slotFeedback);
+    const changeDate=document.createElement("button");
+    changeDate.type="button";
+    changeDate.className="text-link";
+    changeDate.textContent="Choose another date";
+    changeDate.hidden=true;
+    input.parentElement.parentElement.append(changeDate);
+    function updateChangeDate(){
+      const state=window.PortalAppointmentPolicy?.slotState?.(dateInput?.value,input.value);
+      changeDate.hidden=!(dateInput?.value&&input.value&&state&&!state.available);
+      const full=["full","date_full"].includes(state?.reason);
+      slotFeedback.hidden=!full;
+      slotFeedback.textContent=full?state.message:"";
+    }
+    changeDate.addEventListener("click",()=>{
+      close();
+      input.value="";
+      input.dispatchEvent(new Event("input",{bubbles:true}));
+      updateChangeDate();
+      const calendarButton=dateInput?.parentElement.querySelector("button");
+      if(calendarButton){calendarButton.focus();calendarButton.click();}
+      else dateInput?.focus();
+    });
+    const available = (value) => window.PortalAppointmentPolicy?.canSelectTime ? window.PortalAppointmentPolicy.canSelectTime(dateInput?.value,value) : window.PortalAppointmentPolicy ? window.PortalAppointmentPolicy.isReady() && window.PortalAppointmentPolicy.validStart(value) : value >= input.min && value <= input.max && !window.PortalAppointmentService.startOverlapsLunch(value);
     function rebuildHours(){
       hours.replaceChildren();
       const first=Number(input.min.slice(0,2)),last=Number(input.max.slice(0,2));
       for(let hour=first;hour<=last;hour++){
         const option=new Option(`${hour%12||12} ${hour>=12?"PM":"AM"}`,String(hour));
         option.disabled=!Array.from({length:60},(_,m)=>m).some(m=>available(time(hour,m)));
+        if(option.disabled&&Array.from({length:60},(_,m)=>m).some(m=>window.PortalAppointmentPolicy?.slotState?.(dateInput?.value,time(hour,m),false,false).reason==="full"))option.textContent+=" — Full";
         hours.add(option);
       }
     }
@@ -42,7 +74,22 @@
     const done = document.createElement("button");
     done.type = "button";
     done.textContent = "Done";
-    picker.append(hourLabel, minuteLabel, note, done);
+    const retry=document.createElement("button");
+    retry.type="button";
+    retry.textContent="Retry availability";
+    retry.hidden=true;
+    retry.addEventListener("click",()=>{
+      if(dateInput?.value){void window.PortalAppointmentPolicy.loadAvailability(dateInput.value,true);updateNote();}
+    });
+    function updateNote(){
+      const policy=window.PortalAppointmentPolicy;
+      if(!policy)return;
+      const status=policy.availabilityStatus?.(dateInput?.value);
+      note.textContent=!dateInput?.value?"Choose an appointment date first.":!policy.isReady()?"Appointment policy unavailable. Refresh and try again.":status&&!status.ready?(status.error?"Availability could not be verified. You can select a time, but Next will stay disabled until availability is confirmed.":"Checking availability. You can select a time; Next will be enabled only after availability is confirmed."):policy.summary();
+      retry.hidden=!status?.error;
+      retry.disabled=Boolean(status?.loading);
+    }
+    picker.append(hourLabel, minuteLabel, note, retry, done);
     input.parentElement.append(picker);
     for (const trigger of [input, button]) {
       trigger.setAttribute("aria-controls", picker.id);
@@ -51,9 +98,13 @@
 
     function updateMinutes() {
       for (const option of minutes.options) {
-        option.disabled = !available(time(Number(hours.value), Number(option.value)));
+        const value=time(Number(hours.value),Number(option.value));
+        option.disabled = !available(value);
+        const full=window.PortalAppointmentPolicy?.slotState?.(dateInput?.value,value,false,false).reason==="full";
+        option.textContent=String(option.value).padStart(2,"0")+(full?" — Full":"");
       }
       if (minutes.selectedOptions[0]?.disabled) minutes.value = [...minutes.options].find(o=>!o.disabled)?.value ?? "";
+      done.disabled=!hours.value||!minutes.value||!available(time(Number(hours.value),Number(minutes.value)));
     }
 
     function close(focus = false) {
@@ -65,8 +116,9 @@
 
     function open() {
       if (input.disabled) return;
+      if(dateInput?.value&&window.PortalAppointmentPolicy?.loadAvailability)void window.PortalAppointmentPolicy.loadAvailability(dateInput.value,true);
       rebuildHours();
-      if(window.PortalAppointmentPolicy)note.textContent=window.PortalAppointmentPolicy.isReady()?window.PortalAppointmentPolicy.summary():"Appointment policy unavailable. Refresh and try again.";
+      updateNote();
       const first=[...hours.options].find(o=>!o.disabled);
       const firstMinute=first?Array.from({length:60},(_,m)=>m).find(m=>available(time(Number(first.value),m))):undefined;
       const value=available(input.value)?input.value:firstMinute!==undefined?time(Number(first.value),firstMinute):input.min;
@@ -82,7 +134,12 @@
 
     function commit() {
       const value = time(Number(hours.value), Number(minutes.value));
-      if (!available(value)) return;
+      if (!available(value)) {
+        const state=window.PortalAppointmentPolicy?.slotState?.(dateInput?.value,value);
+        if(["full","date_full"].includes(state?.reason)){slotFeedback.textContent=state.message;slotFeedback.hidden=false;}
+        return;
+      }
+      if(window.PortalAppointmentPolicy?.availabilityStatus?.(dateInput?.value).error)void window.PortalAppointmentPolicy.loadAvailability(dateInput.value,true);
       input.value = value;
       input.dispatchEvent(new Event("input", { bubbles: true }));
       input.dispatchEvent(new Event("change", { bubbles: true }));
@@ -111,6 +168,16 @@
     document.addEventListener("portal:pagechange", () => close());
     document.addEventListener("portal:accountchange", () => close());
     document.addEventListener("portal:appointmentpolicychanged",()=>close());
+    document.addEventListener("portal:availabilitychanged",()=>{if(!picker.hidden){const selected=hours.value;rebuildHours();if([...hours.options].some(o=>o.value===selected&&!o.disabled))hours.value=selected;updateMinutes();updateNote();}updateChangeDate();});
+    document.addEventListener("portal:appointmentpolicychanged",updateChangeDate);
+    input.addEventListener("input",updateChangeDate);
+    dateInput?.addEventListener("input",()=>{
+      close();
+      input.value="";
+      input.dispatchEvent(new Event("input",{bubbles:true}));
+      updateChangeDate();
+    });
+    document.addEventListener("portal:pagechange",updateChangeDate);
   }
 
   window.PortalAppointmentTimePicker = Object.freeze({ attach });

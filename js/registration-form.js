@@ -98,9 +98,20 @@ window.initializeRegistrationForm = () => {
     endTimeField.value = range ? formatTime(range.end) : "";
     timeRangeLabel.textContent = range ? `${range.label} · 1 hour` : (window.PortalAppointmentPolicy?(window.PortalAppointmentPolicy.isReady()?window.PortalAppointmentPolicy.summary():"Appointment policy unavailable. Refresh and try again."):"Available hours: 8:00 AM–5:00 PM. The last appointment starts at 4:00 PM. 12:00 PM–1:00 PM is unavailable.");
     timeRangeLabel.classList.toggle("has-time", Boolean(range));
+    const policy=window.PortalAppointmentPolicy;
+    if(policy?.slotState){
+      if(dateField.value)void policy.loadAvailability(dateField.value);
+      const state=policy.slotState(dateField.value,startTimeField.value);
+      nextButton.disabled=currentStep===2&&!state.available;
+      submitButton.disabled=submitting||!state.available;
+      steps.find(button=>Number(button.dataset.registrationStep)===3).disabled=!state.available;
+      if(!state.available){timeRangeLabel.textContent=state.message;timeRangeLabel.classList.remove("has-time");}
+      if(currentStep===3&&!state.available&&!submitting){if(confirmation.open)confirmation.close("unavailable");showStep(2,false);}
+    }
   }
 
   document.addEventListener("portal:appointmentpolicychanged", updateSchedule);
+  document.addEventListener("portal:availabilitychanged", updateSchedule);
   function requestDetails() {
     const data = values(true);
     if (data.purpose === "Other") data.purpose = data.otherPurpose;
@@ -263,8 +274,9 @@ window.initializeRegistrationForm = () => {
       if (input.name === "appointmentStart" && value) {
         if (window.PortalAppointmentService?.startOverlapsLunch(value)) input.setCustomValidity("This start time overlaps the configured lunch break.");
         else if (!timeRange()) input.setCustomValidity("Choose a one-hour slot within the current appointment hours.");
+        else if(window.PortalAppointmentPolicy?.slotState){const state=window.PortalAppointmentPolicy.slotState(dateField.value,value);if(!state.available)input.setCustomValidity(state.message);}
       }
-      const valid = input.checkValidity() && (input !== startTimeField || Boolean(timeRange()));
+      const valid = input.checkValidity() && (input !== startTimeField || (Boolean(timeRange()) && (!window.PortalAppointmentPolicy?.slotState || window.PortalAppointmentPolicy.slotState(dateField.value,input.value).available)));
       if (mark) input.setAttribute("aria-invalid", String(!valid));
       else input.removeAttribute("aria-invalid");
       if (!valid && !firstInvalid) firstInvalid = input;
@@ -279,7 +291,7 @@ window.initializeRegistrationForm = () => {
       if (confirmation.open) confirmation.close("invalid");
       showStep(number, false, false);
       const label = form.querySelector(`label[for="${invalid.id}"]`).textContent;
-      errorMessage.textContent = `${label}: ${invalid.validationMessage || "Choose a start time outside the configured lunch break."}`;
+      errorMessage.textContent = `${label}: ${invalid.validationMessage || (invalid === startTimeField && window.PortalAppointmentPolicy?.slotState?.(dateField.value,invalid.value).message) || "Choose an available appointment date and time."}`;
       errorMessage.hidden = false;
       const foldedSection = invalid.closest("details");
       if (foldedSection) foldedSection.open = true;
@@ -448,7 +460,8 @@ window.initializeRegistrationForm = () => {
       submitting = false;
       submitButton.disabled = false;
       confirmation.close("error");
-      errorMessage.textContent = "Request was not saved to Supabase: " + error.message;
+      window.PortalAppointmentPolicy?.invalidateAvailability?.();
+      errorMessage.textContent = "Your request could not be saved: " + error.message;
       errorMessage.hidden = false;
       return;
     }
@@ -456,7 +469,7 @@ window.initializeRegistrationForm = () => {
       submitting = false;
       submitButton.disabled = false;
       confirmation.close("error");
-      errorMessage.textContent = "Supabase did not confirm your request. Please sign in and try again.";
+      errorMessage.textContent = "Your request could not be confirmed. Please sign in and try again.";
       errorMessage.hidden = false;
       return;
     }

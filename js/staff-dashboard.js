@@ -380,7 +380,7 @@ window.initializeStaffDashboard = () => {
     const session = accounts.sessionInfo();
     setText("#staff-session-signed-in", session?.signedInAt ? formatDateTime(session.signedInAt) : "Not available");
     setText("#staff-session-expires", session?.idleExpiresAt ? formatDateTime(session.idleExpiresAt) : "Not available");
-    setText("#staff-session-persistence", session?.persistent ? "Managed by Supabase Auth" : "Not signed in");
+    setText("#staff-session-persistence", session?.persistent ? "Managed by the portal" : "Not signed in");
     setText("#staff-session-explanation", "Your session expires after 10 minutes of inactivity. Refreshing or reopening within the valid session keeps you signed in. Automatic token refresh does not extend the inactivity deadline.");
     setText("#staff-password-changed-at", activeAccount?.passwordChangedAt ? formatDateTime(activeAccount.passwordChangedAt) : "Not recorded");
     const container = document.querySelector("#staff-account-capabilities"); container.replaceChildren();
@@ -803,7 +803,7 @@ window.initializeStaffDashboard = () => {
   staffSessionForm.addEventListener("submit", (event) => event.preventDefault());
   staffSessionInput.addEventListener("change", () => {
     if (!activeAccount) return;
-    if (savePreferences({ rememberSession: staffSessionInput.checked })) { syncStaffSettings(); setStaffSettingsStatus("Supabase Auth manages session persistence; this preference does not change it yet."); }
+    if (savePreferences({ rememberSession: staffSessionInput.checked })) { syncStaffSettings(); setStaffSettingsStatus("The portal manages how long you stay signed in; this preference does not change it yet."); }
   });
 
   document.addEventListener("portal:login", (event) => {

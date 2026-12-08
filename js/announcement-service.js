@@ -31,7 +31,7 @@
   let cache = [], seenIds = [], userId = null, grants = [], generation = 0, loaded = false;
   let refreshPromise = null;
   const client = () => {
-    if (!window.PortalSupabase?.configured) throw new Error("Supabase is not configured.");
+    if (!window.PortalSupabase?.configured) throw new Error("The announcement service is unavailable. Please try again later.");
     return window.PortalSupabase.client;
   };
   function checked(result) {

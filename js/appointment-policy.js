@@ -21,7 +21,75 @@
   const live=()=>Boolean(root?.PortalSupabase?.configured);
   let current=defaults,ready=!live(),pending=null,generation=0;
   const get=()=>current;
-  function reset(){generation++;current=defaults;ready=!live();pending=null;}
+  const availabilityMonths=new Map();
+  let clockMinute=-1,clockDate="",clockTime="";
+  const notifyAvailability=()=>root?.document?.dispatchEvent(new root.CustomEvent("portal:availabilitychanged"));
+  function reset(){generation++;current=defaults;ready=!live();pending=null;availabilityMonths.clear();}
+  function invalidateAvailability(){availabilityMonths.clear();notifyAvailability();}
+  function refreshAvailability(){for(const key of availabilityMonths.keys())void loadAvailability(key+"-01",true);}
+  function monthEntry(date){return availabilityMonths.get(String(date).slice(0,7));}
+  function availabilityStatus(date){const entry=monthEntry(date);return {ready:!live()||Boolean(entry?.ready),error:Boolean(entry?.error),loading:Boolean(entry?.loading),errorCode:entry?.errorCode||""};}
+  function canSelectDate(date){return ready&&availableDate(date)&&(!availabilityStatus(date).ready||dateHasAvailability(date));}
+  async function loadAvailability(date,force=false){
+    if(!live()||!isoDay(date))return;
+    const key=date.slice(0,7),existing=availabilityMonths.get(key);
+    if(existing&&(!force||existing.loading))return existing.pending;
+    const stamp=generation,entry={ready:existing?.ready||false,error:false,rows:existing?.rows||[],pending:null,loading:true};
+    availabilityMonths.set(key,entry);
+    const last=new Date(Date.UTC(Number(key.slice(0,4)),Number(key.slice(5,7)),0)).getUTCDate();
+    entry.pending=(async()=>{
+      try{
+        const intervals=[];
+        for(let offset=0;;offset+=1000){
+          const query=root.PortalSupabase.client.rpc("appointment_full_intervals",{range_start:key+"-01",range_end:key+"-"+last});
+          const paged=typeof query.range==="function";
+          const result=await (paged?query.range(offset,offset+999):query);
+          if(result.error)throw Object.assign(new Error(result.error.message||"Availability could not be loaded."),{code:result.error.code});
+          if(!Array.isArray(result.data))throw Error("Availability could not be loaded.");
+          intervals.push(...result.data);
+          if(!paged||result.data.length<1000)break;
+        }
+        if(stamp!==generation||availabilityMonths.get(key)!==entry)return;
+        entry.rows=intervals;entry.ready=true;
+      }catch(e){if(stamp===generation&&availabilityMonths.get(key)===entry){entry.error=true;entry.ready=false;entry.errorCode=e.code||"";}}
+      finally{entry.loading=false;if(stamp===generation&&availabilityMonths.get(key)===entry)notifyAvailability();}
+    })();
+    return entry.pending;
+  }
+  function canSelectTime(date,start){return slotState(date,start,true,false).available;}
+  function fullSlotState(date,classifyDate){
+    return classifyDate&&!dateHasAvailability(date)
+      ? {available:false,reason:"date_full",message:"Date is fully booked. Please select another date."}
+      : {available:false,reason:"full",message:"Slot is full. Please Select another time"};
+  }
+  function slotState(date,start,allowUnverified=false,classifyDate=true){
+    if(!ready)return {available:false,message:"Appointment availability is unavailable. Please refresh and try again."};
+    if(!availableDate(date))return {available:false,message:"Choose an available appointment date."};
+    const entry=monthEntry(date);
+    if(live()&&!entry?.ready&&!allowUnverified)return {available:false,reason:"unverified",message:entry?.error?(entry.errorCode==="PGRST202"?"Online scheduling is temporarily unavailable. Please contact portal support.":"Unable to check this slot. Please retry availability."):"Checking appointment availability…"};
+    if(!validStart(start))return {available:false,message:"Choose an available one-hour time slot."};
+    const minute=Math.floor(Date.now()/60000);
+    if(clockMinute!==minute){
+      const parts=Object.fromEntries(new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Manila",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).formatToParts(new Date()).map(p=>[p.type,p.value]));
+      clockDate=parts.year+"-"+parts.month+"-"+parts.day;clockTime=parts.hour+":"+parts.minute;clockMinute=minute;
+    }
+    if(date<clockDate||(date===clockDate&&start<=clockTime))return {available:false,message:"Choose a future appointment time."};
+    const end=minutes(start)+60;
+    if(live()){
+      if(entry?.ready&&entry.rows.some(r=>r.appt_date===date&&minutes(r.start_time)<end&&minutes(r.end_time)>minutes(start)))return fullSlotState(date,classifyDate);
+    }else if(root?.PortalAppointmentService){
+      const endTime=String(Math.floor(end/60)).padStart(2,"0")+":"+String(end%60).padStart(2,"0");
+      if(root.PortalAppointmentService.availability(date,start,endTime).remaining===0)return fullSlotState(date,classifyDate);
+    }
+    return {available:true,message:""};
+  }
+  function dateHasAvailability(date){
+    if(!ready||!availableDate(date)||(live()&&!monthEntry(date)?.ready))return false;
+    for(let m=minutes(current.OPERATING_START);m<=minutes(current.LATEST_START);m++){
+      if(slotState(date,String(Math.floor(m/60)).padStart(2,"0")+":"+String(m%60).padStart(2,"0"),false,false).available)return true;
+    }
+    return false;
+  }
   async function refresh(){
     if(!live())return current;
     if(pending)return pending;
@@ -51,7 +119,7 @@
   function validStart(s,p=current){return time(s)&&s>=p.OPERATING_START&&s<=p.LATEST_START&&minutes(s)+60<=minutes(p.OPERATING_END)&&!(p.LUNCH_START<p.LUNCH_END&&minutes(s)<minutes(p.LUNCH_END)&&minutes(s)+60>minutes(p.LUNCH_START));}
   function daysText(p=current){return p.OPERATING_DAYS.join(",")==="1,2,3,4,5"?"Monday to Friday":p.OPERATING_DAYS.map(d=>dayNames[d-1]).join(", ");}
   function summary(p=current){return "Available days: "+daysText(p)+". Hours: "+p.OPERATING_START+"–"+p.OPERATING_END+" (Philippine time). Latest start: "+p.LATEST_START+". "+(p.LUNCH_START<p.LUNCH_END?"Lunch break: "+p.LUNCH_START+"–"+p.LUNCH_END+". ":"")+"Appointments last one hour; closure dates and capacity apply.";}
-  const api=Object.freeze({defaults,normalize,get,refresh,reset,requireReady,isReady:()=>ready,availableDate,validStart,overlaps,daysText,summary,isoDay});
+  const api=Object.freeze({defaults,normalize,get,refresh,reset,requireReady,isReady:()=>ready,availableDate,validStart,overlaps,daysText,summary,isoDay,loadAvailability,slotState,dateHasAvailability,availabilityStatus,canSelectDate,canSelectTime,invalidateAvailability});
   if(typeof module!=="undefined"&&module.exports)module.exports=api;
   else{
     root.PortalAppointmentPolicy=api;
@@ -60,5 +128,9 @@
     for(const e of ["portal:beforelogout","portal:logout","portal:sessioninvalidated"])root.document.addEventListener(e,reset);
     root.document.addEventListener("portal:pagechange",()=>{if(root.PortalAccounts?.sessionInfo())load();});
     root.addEventListener("focus",()=>{if(root.PortalAccounts?.sessionInfo())load();});
+    root.document.addEventListener("portal:appointmentpolicychanged",invalidateAvailability);
+    for(const e of ["portal:appointmentschanged","portal:pagechange"])root.document.addEventListener(e,refreshAvailability);
+    root.addEventListener("focus",refreshAvailability);
+    root.setInterval?.(()=>{if(root.document.visibilityState==="hidden"||!root.PortalAccounts?.sessionInfo())return;refreshAvailability();},30000);
   }
 })(typeof window!=="undefined"?window:null);
