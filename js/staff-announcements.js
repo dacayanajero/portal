@@ -74,7 +74,7 @@ window.initializeStaffAnnouncements = () => {
       $("announcement-page").textContent = `Page ${page} of ${pages}`;
       $("announcement-prev").disabled = page <= 1; $("announcement-next").disabled = page >= pages;
     } catch (error) {
-      $("announcement-feedback").textContent = error.message; $("announcement-rows").replaceChildren(); $("announcement-stats").replaceChildren();
+      $("announcement-feedback").textContent = (window.PortalMessages?.explain(error,"announcement") ?? "We couldn't complete this action. Please try again or contact support."); $("announcement-rows").replaceChildren(); $("announcement-stats").replaceChildren();
     }
   }
   function discard() {
@@ -97,7 +97,7 @@ window.initializeStaffAnnouncements = () => {
       $("announcement-publish").textContent = record?.status === S.PUBLISHED ? "Publish Revision" : record?.status === S.SCHEDULED ? "Publish Due Announcement" : "Publish Now";
       $("announcement-editor-feedback").textContent = ""; dirty = false; baseline = JSON.stringify(raw());
       editor.showModal(); form.elements.title.focus();
-    } catch (error) { $("announcement-feedback").textContent = error.message; }
+    } catch (error) { $("announcement-feedback").textContent = (window.PortalMessages?.explain(error,"announcement") ?? "We couldn't complete this action. Please try again or contact support."); }
   }
   async function commit(action, data) {
     const saved = await service.save(data, { id: editing?.id, revision: editing?.revision, action, confirmed: action !== "draft", token });
@@ -118,7 +118,7 @@ window.initializeStaffAnnouncements = () => {
       const data = content();
       if (action === "draft") await commit(action, data);
       else ask(action === "publish" ? editing?.status === S.PUBLISHED ? "Confirm published revision" : "Confirm publication" : "Confirm publication schedule", `${data.title} · ${data.category} · ${data.audience} · Priority: ${data.priority}. ${action === "schedule" ? `Scheduled for ${date(data.scheduledAt)} (Asia/Manila). The student feed displays it once due.` : "Publish this content to the general student feed?"}`, () => commit(action, data));
-    } catch (error) { $("announcement-editor-feedback").textContent = error.message; }
+    } catch (error) { $("announcement-editor-feedback").textContent = (window.PortalMessages?.explain(error,"announcement") ?? "We couldn't complete this action. Please try again or contact support."); }
   }
   function openDetails(id) {
     try {
@@ -143,7 +143,7 @@ window.initializeStaffAnnouncements = () => {
       if (!record.versions.length) body.append(el("p", "No published versions recorded."));
       record.versions.slice().reverse().forEach((version) => { const detail = el("details"); detail.append(el("summary", `Version ${version.version} · ${date(version.publishedAt)} · ${version.publisher}`), window.PortalAnnouncementUI.card(version)); body.append(detail); });
       if (!details.open) details.showModal(); $("announcement-details-title").focus();
-    } catch (error) { $("announcement-feedback").textContent = error.message; }
+    } catch (error) { $("announcement-feedback").textContent = (window.PortalMessages?.explain(error,"announcement") ?? "We couldn't complete this action. Please try again or contact support."); }
   }
   function transition(record, action) {
     ask(`Confirm ${action === "cancelSchedule" ? "schedule cancellation" : action}`, `${record.title} (${record.id}). This action is recorded in announcement history; content is preserved.`, async () => {
@@ -157,12 +157,12 @@ window.initializeStaffAnnouncements = () => {
   $("announcement-preview").addEventListener("click", () => {
     if (!form.reportValidity()) return;
     try { const data = content(); previewing = true; $("announcement-details-title").textContent = "Student Announcement Preview"; $("announcement-details-body").replaceChildren(window.PortalAnnouncementUI.card({ ...data, publisher: currentStaff().profile?.fullName || currentStaff().account.fullName }, { preview: true })); details.showModal(); $("announcement-details-title").focus(); }
-    catch (error) { $("announcement-editor-feedback").textContent = error.message; }
+    catch (error) { $("announcement-editor-feedback").textContent = (window.PortalMessages?.explain(error,"announcement") ?? "We couldn't complete this action. Please try again or contact support."); }
   });
   $("announcement-confirm-form").addEventListener("submit", async (event) => {
     event.preventDefault(); const submit = $("announcement-confirm-submit"); submit.disabled = true;
     try { await confirmAction?.(); confirmation.close(); }
-    catch (error) { $("announcement-confirm-feedback").textContent = error.message; }
+    catch (error) { $("announcement-confirm-feedback").textContent = (window.PortalMessages?.explain(error,"announcement") ?? "We couldn't complete this action. Please try again or contact support."); }
     finally { submit.disabled = false; }
   });
   $("announcement-confirm-cancel").addEventListener("click", () => confirmation.close());

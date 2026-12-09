@@ -261,7 +261,7 @@ window.initializePortalSettings = () => {
       setStatus("Password saved: Just now");
     } catch (error) {
       if (account?.accountNumber !== studentNumber) return;
-      passwordStatus.textContent = error.message;
+      passwordStatus.textContent = (window.PortalMessages?.explain(error,"password") ?? "We couldn't complete this action. Please try again or contact support.");
       passwordStatus.classList.add("is-error");
       if (error.message.includes("current password")) {
         currentPassword.setAttribute("aria-invalid", "true");

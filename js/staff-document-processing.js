@@ -137,7 +137,7 @@ window.initializeStaffDocumentProcessing = () => {
     const input = el("input"); input.type = "checkbox"; if (id) input.value = id;
     wrapper.append(input, el("span", label)); return { wrapper, input };
   }
-  function report(error) { $("document-details-feedback").textContent = error.message || String(error); }
+  function report(error) { $("document-details-feedback").textContent = (window.PortalMessages?.explain(error,"processing") ?? "We couldn't complete this action. Please try again or contact support."); }
   function showDetails() {
     const request = service.get(selected);
     if (!request || !context.current()) { dialog.close(); return; }
@@ -195,7 +195,7 @@ window.initializeStaffDocumentProcessing = () => {
               ? "Preparation checks are temporarily unavailable. Please contact your portal administrator."
               : /permission denied|not authorized|staff sign-in required/i.test(raw)
                 ? "You do not have permission to save this check. Please sign in with an active staff account or contact your portal administrator."
-                : "Couldn't save this check: " + raw;
+                : (window.PortalMessages?.explain(error,"processing") ?? "We couldn't complete this action. Please try again or contact support.");
             const visibleFeedback = $("document-check-feedback");
             if (visibleFeedback) {
               visibleFeedback.textContent = message;
@@ -293,7 +293,7 @@ window.initializeStaffDocumentProcessing = () => {
         showDetails();
         saved(result);
       }
-    } catch (error) { $("document-confirm-feedback").textContent = error.message; }
+    } catch (error) { $("document-confirm-feedback").textContent = (window.PortalMessages?.explain(error,"processing") ?? "We couldn't complete this action. Please try again or contact support."); }
     finally { submit.disabled = false; }
   });
   $("document-confirm-cancel").addEventListener("click", () => confirmation.close());
@@ -314,7 +314,7 @@ window.initializeStaffDocumentProcessing = () => {
       const rows = [["Release Reference", "Request ID", "Document", "Copies", "Release Date", "Released By"], ...filtered().filter((request) => request.release).map((request) => [request.release.reference, request.id, request.release.documentType, request.release.copies, request.release.timestamp, request.release.actor])];
       const url = URL.createObjectURL(new Blob([rows.map((row) => row.map(csv).join(",")).join("\r\n")], { type: "text/csv;charset=utf-8" }));
       const link = el("a"); link.href = url; link.download = "document-release-history.csv"; link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
-    } catch (error) { $("document-feedback").textContent = error.message; }
+    } catch (error) { $("document-feedback").textContent = (window.PortalMessages?.explain(error,"processing") ?? "We couldn't complete this action. Please try again or contact support."); }
   });
   document.addEventListener("portal:staffpagechange", (event) => {
     if (event.detail === "staff-document-processing") {

@@ -65,7 +65,7 @@ window.initializeStudentAnnouncements = () => {
       $("student-announcement-detail-body").replaceChildren(ui.card(record));
       if (!dialog.open) dialog.showModal(); $("student-announcement-detail-title").focus();
       await service.markRead(id);
-    } catch (error) { $("student-announcement-feedback").textContent = error.message; }
+    } catch (error) { $("student-announcement-feedback").textContent = (window.PortalMessages?.explain(error,"announcement") ?? "We couldn't complete this action. Please try again or contact support."); }
   }
   function render() {
     if (account()?.role !== "student") return;
@@ -90,7 +90,7 @@ window.initializeStudentAnnouncements = () => {
         else { $("student-announcement-detail-title").textContent = current.title; $("student-announcement-detail-body").replaceChildren(ui.card(current)); }
       }
     } catch (error) {
-      $("student-announcement-feedback").textContent = error.message;
+      $("student-announcement-feedback").textContent = (window.PortalMessages?.explain(error,"announcement") ?? "We couldn't complete this action. Please try again or contact support.");
       $("student-announcement-feed").replaceChildren(); $("latest-announcements").hidden = true;
       if (dialog.open) dialog.close();
       header.querySelector("span").hidden = true;

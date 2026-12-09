@@ -93,13 +93,13 @@ window.initializeStaffReports = () => {
     if (!context.current() || !applied) return;
     const view = document.querySelector('[data-view="staff-reports"]'); view.setAttribute("aria-busy", "true");
     try { report = service.generate(applied, options()); $("report-feedback").textContent = ""; render(); }
-    catch (error) { report = null; $("report-feedback").textContent = error.message; $("report-content").hidden = true; $("report-export-open").disabled = true; }
+    catch (error) { report = null; $("report-feedback").textContent = (window.PortalMessages?.explain(error,"report") ?? "We couldn't complete this action. Please try again or contact support."); $("report-content").hidden = true; $("report-export-open").disabled = true; }
     finally { view.removeAttribute("aria-busy"); }
   }
   form.addEventListener("input", (event) => { if (["start", "end"].includes(event.target.name)) form.elements.preset.value = "custom"; if (event.target.name === "preset") setPreset(); dirty(); });
   form.addEventListener("submit", (event) => {
     event.preventDefault(); if (!form.reportValidity()) return;
-    try { applied = service.validateFilters(rawFilters()); detailPage = 1; load(); } catch (error) { $("report-feedback").textContent = error.message; dirty(); }
+    try { applied = service.validateFilters(rawFilters()); detailPage = 1; load(); } catch (error) { $("report-feedback").textContent = (window.PortalMessages?.explain(error,"report") ?? "We couldn't complete this action. Please try again or contact support."); dirty(); }
   });
   form.addEventListener("reset", () => setTimeout(() => { setPreset(); detailPage = 1; $("report-detail-search").value = ""; $("report-detail-sort").value = "newest"; if (!context.current()) return; applied = service.validateFilters(rawFilters()); load(); }, 0));
   $("report-service-sort").addEventListener("change", () => { if (report) serviceTable(); });
@@ -118,7 +118,7 @@ window.initializeStaffReports = () => {
       const url = URL.createObjectURL(new Blob([window.PortalReportExport.csv(dataset)], { type: "text/csv;charset=utf-8" }));
       const link = el("a"); link.href = url; link.download = dataset.filename; link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
       dialog.close(); $("report-feedback").textContent = "CSV download requested using the applied filters. No report file or secure export audit was saved in browser storage.";
-    } catch (error) { $("report-export-feedback").textContent = error.message; }
+    } catch (error) { $("report-export-feedback").textContent = (window.PortalMessages?.explain(error,"report") ?? "We couldn't complete this action. Please try again or contact support."); }
     finally { setTimeout(() => { pending = false; $("report-export-confirm").disabled = false; dirty(); }, 1000); }
   });
   document.addEventListener("portal:staffpagechange", (event) => { if (event.detail === "staff-reports") { if (!applied) { setPreset(); applied = service.validateFilters(rawFilters()); } load(); } });

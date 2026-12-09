@@ -29,15 +29,15 @@ window.PortalNotifications = (() => {
       read("Announcements", () => window.PortalAnnouncementService.notifications().map((notice) => ({ ...notice, source: "announcements" })));
       read("Private support updates", () => window.PortalSupportService.notifications());
     } else if (staff?.role === "staff") {
-      read("Request attention", () => window.PortalRequestService.listAll().filter((request) => request.status === window.PortalRequestService.STATUS.PENDING).map((request) => ({ id: `request:${request.id}`, source: "requests", requestId: request.id, title: `Request needs review · ${request.id}`, timestamp: (request.history || []).filter(e=>e.newStatus===request.status).at(-1)?.timestamp || request.updatedAt, unread: true, attention: true })));
-      read("Assigned processing tasks", () => window.PortalRequestService.listAll().filter((request) => {
+      read("Requests needing review", () => window.PortalRequestService.listAll().filter((request) => request.status === window.PortalRequestService.STATUS.PENDING).map((request) => ({ id: `request:${request.id}`, source: "requests", requestId: request.id, title: `Request needs review · ${request.id}`, timestamp: (request.history || []).filter(e=>e.newStatus===request.status).at(-1)?.timestamp || request.updatedAt, unread: true, attention: true })));
+      read("Document preparation", () => window.PortalRequestService.listAll().filter((request) => {
         const status = window.PortalRequestService.STATUS;
         const latest = (request.history || []).filter((entry) => entry.staffId && [status.APPROVED, status.PROCESSING, status.READY].includes(entry.newStatus)).at(-1);
         return [status.PROCESSING, status.READY].includes(request.status) && latest?.staffId === staff.accountNumber;
       }).map((request) => ({ id: `processing:${request.id}:${request.status}`, source: "processing", requestId: request.id, title: `Assigned document · ${request.id} · ${request.status}`, timestamp: (request.history || []).filter(e=>e.newStatus===request.status).at(-1)?.timestamp || request.updatedAt, unread: true, attention: true })));
       if (window.PortalSupportService.capabilities().some((capability) => ["viewAll", "viewAssigned"].includes(capability))) read("Support updates", () => window.PortalSupportService.notifications());
     }
-    if (student?.role === "student" || staff?.role === "staff") read("Database notifications", () => window.PortalRealtime?.list() || []);
+    if (student?.role === "student" || staff?.role === "staff") read("Account updates", () => window.PortalRealtime?.list() || []);
     // A pending-request alert and its database notice describe the same task.
     // Keep the database notice available, but avoid double-counting staff attention.
     const dbRefs = new Set(items.filter(n => n.source === "database" && n.refTable === "requests").map(n => n.refId));
@@ -112,15 +112,15 @@ window.initializePortalNotifications = () => {
     const header = student?.role === "student" ? document.querySelector("#dashboard-screen .notification-button") : staff?.role === "staff" ? document.querySelector("#staff-notification-button") : null;
     if (header) {
       header.querySelector("span").textContent = String(unread); header.querySelector("span").hidden = !unread;
-      header.setAttribute("aria-label", `Notifications, ${unread} unread or requiring attention${state.unavailable.length ? "; some sources unavailable" : ""}`);
+      header.setAttribute("aria-label", `Notifications, ${unread} unread${state.unavailable.length ? "; some updates could not be loaded" : ""}`);
     }
-    rows.replaceChildren(); feedback.textContent = state.unavailable.length ? `Unavailable notification sources: ${state.unavailable.join(", ")}.` : "";
-    if (!visibleItems.length) { const empty = document.createElement("li"); empty.textContent = state.items.some(n=>n.unread) ? "Some unread alerts are disabled in Settings." : "You’re all caught up. No unread notifications."; rows.append(empty); }
+    rows.replaceChildren(); feedback.textContent = state.unavailable.length ? "Some notifications couldn’t be loaded. Please refresh the page or try again later." : "";
+    if (!visibleItems.length) { const empty = document.createElement("li"); empty.textContent = state.unavailable.length ? "No notifications could be displayed right now." : state.items.some(n=>n.unread) ? "Some unread alerts are turned off in Settings." : "You’re all caught up. No unread notifications."; rows.append(empty); }
     visibleItems.forEach((notice) => {
       const row = document.createElement("li"); const button = document.createElement("button"); button.type = "button"; button.className = "secondary-button";
-      button.textContent = `${notice.unread ? "Unread / attention · " : ""}${notice.title}`;
-      button.addEventListener("click", async () => { button.disabled=true; try { await window.PortalNotifications.open(notice.id); if (dialog.open) dialog.close(); render(); } catch (error) { feedback.textContent = error.message; } finally { button.disabled=false; } });
-      const source = document.createElement("small"); source.textContent = notice.source === "database" ? (notice.body || "Account notification") : notice.source === "support" ? `Private support update${notice.mandatory ? " · Required operational notice" : ""}` : ["requests", "processing"].includes(notice.source) ? "Staff task · open to dismiss the alert; the task remains in its queue" : "General published announcement";
+      button.textContent = `${notice.unread ? "New · " : ""}${notice.source==="database" ? (window.PortalMessages?.noticeText(notice.title) ?? notice.title) : notice.title}`;
+      button.addEventListener("click", async () => { button.disabled=true; try { await window.PortalNotifications.open(notice.id); if (dialog.open) dialog.close(); render(); } catch (error) { feedback.textContent = (window.PortalMessages?.explain(error,"notification") ?? "We couldn't complete this action. Please try again or contact support."); } finally { button.disabled=false; } });
+      const source = document.createElement("small"); source.textContent = notice.source === "database" ? (window.PortalMessages?.noticeText(notice.body,"Account update") ?? (notice.body || "Account update")) : notice.source === "support" ? `Private support update${notice.mandatory ? " · Important" : ""}` : ["requests", "processing"].includes(notice.source) ? "Staff task · opening this notification marks it as read; the task still needs attention" : "University announcement";
       row.append(button, source); rows.append(row);
     });
   }

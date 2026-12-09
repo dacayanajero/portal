@@ -104,7 +104,7 @@ window.initializeStaffDashboard = () => {
 
   function loadPreferences(account) {
     try { preferences = accountService.preferences(); }
-    catch (error) { preferences = { ...defaultPreferences }; setStaffSettingsStatus(error.message, true); }
+    catch (error) { preferences = { ...defaultPreferences }; setStaffSettingsStatus((window.PortalMessages?.explain(error,"account") ?? "We couldn't complete this action. Please try again or contact support."), true); }
     applyTheme();
     syncNotificationPreferences();
     syncNotificationUi();
@@ -113,7 +113,7 @@ window.initializeStaffDashboard = () => {
   function savePreferences(changes) {
     if (!activeAccount) return false;
     try { preferences = accountService.savePreferences(changes); applyTheme(); syncNotificationPreferences(); syncNotificationUi(); setStaffSettingsStatus("Preferences saved in this browser."); return true; }
-    catch (error) { syncNotificationPreferences(); applyTheme(); setStaffSettingsStatus(error.message, true); return false; }
+    catch (error) { syncNotificationPreferences(); applyTheme(); setStaffSettingsStatus((window.PortalMessages?.explain(error,"account") ?? "We couldn't complete this action. Please try again or contact support."), true); return false; }
   }
 
   function applyTheme() {
@@ -173,7 +173,7 @@ window.initializeStaffDashboard = () => {
       setText("#staff-profile-last-saved", saved.updatedAt ? `Last browser profile save: ${formatDateTime(saved.updatedAt)}. This is not a secure audit history.` : "No saved profile timestamp available.");
       staffProfileEditButton.disabled = false;
       setStaffProfileStatus("Read-only profile. Choose Edit Profile to change display name or contact number.");
-    } catch (error) { staffProfile = { ...account, legalName: account.fullName, displayName: "" }; staffProfileEditButton.disabled = true; setStaffProfileStatus(error.message, true); }
+    } catch (error) { staffProfile = { ...account, legalName: account.fullName, displayName: "" }; staffProfileEditButton.disabled = true; setStaffProfileStatus((window.PortalMessages?.explain(error,"account") ?? "We couldn't complete this action. Please try again or contact support."), true); }
     syncStaffProfileForm();
     syncIdentity();
     setStaffProfileEditing(false);
@@ -225,7 +225,7 @@ window.initializeStaffDashboard = () => {
       const saved = accountService.saveProfile(values, profileRevision); staffProfile = saved.profile; profileRevision = saved.revision;
       syncIdentity(); syncStaffProfileForm(); setText("#staff-profile-last-saved", `Last browser profile save: ${formatDateTime(saved.updatedAt)}. This is not a secure audit history.`); setStaffProfileStatus("Profile changes saved in this browser.");
       return true;
-    } catch (error) { setStaffProfileStatus(error.message, true); return false; }
+    } catch (error) { setStaffProfileStatus((window.PortalMessages?.explain(error,"account") ?? "We couldn't complete this action. Please try again or contact support."), true); return false; }
     finally { profileSaving = false; document.querySelector("#staff-profile-save").disabled = false; }
   }
 
@@ -584,7 +584,7 @@ window.initializeStaffDashboard = () => {
     if (!forced) document.dispatchEvent(new Event("portal:beforelogout"));
     try { await accounts.clearSession(); }
     catch (error) {
-      window.alert(`Sign-out failed: ${error.message}`);
+      window.alert((window.PortalMessages?.explain(error,"signout") ?? "We couldn't complete this action. Please try again or contact support."));
       return;
     }
     activeAccount = null;
@@ -782,7 +782,7 @@ window.initializeStaffDashboard = () => {
       setStaffSettingsStatus("Password saved: Just now");
     } catch (error) {
       if (activeAccount?.accountNumber !== employeeNumber) return;
-      staffPasswordStatus.textContent = error.message;
+      staffPasswordStatus.textContent = (window.PortalMessages?.explain(error,"account") ?? "We couldn't complete this action. Please try again or contact support.");
       staffPasswordStatus.classList.add("is-error");
       if (error.message.includes("current password")) {
         currentPassword.setAttribute("aria-invalid", "true");

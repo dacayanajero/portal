@@ -23,7 +23,7 @@ window.initializeStudentHelp = () => {
         group.append(heading, list); container.append(group);
       });
       $("student-help-empty").hidden = entries.length > 0; $("student-help-feedback").textContent = query.trim() ? `${entries.length} published help ${entries.length === 1 ? "answer" : "answers"} found` : "";
-    } catch (error) { $("student-help-feedback").textContent = error.message; $("student-help-faqs").replaceChildren(); }
+    } catch (error) { $("student-help-feedback").textContent = (window.PortalMessages?.explain(error,"support") ?? "We couldn't complete this action. Please try again or contact support."); $("student-help-faqs").replaceChildren(); }
   }
   function renderTickets() {
     if (account()?.role !== "student") return;
@@ -31,7 +31,7 @@ window.initializeStudentHelp = () => {
       const all = support.listStudent(); const pages = Math.max(1, Math.ceil(all.length / 6)); page = Math.min(page, pages); $("student-support-tickets").replaceChildren();
       all.slice((page - 1) * 6, page * 6).forEach((ticket) => { const card = ui.el("article", undefined, "support-ticket-card"); card.append(ui.el("h4", ticket.subject), ui.el("p", ticket.referenceNo || ticket.id), ui.el("span", ticket.status, "support-status"), ui.el("p", `${ticket.category} · Submitted ${ui.date(ticket.createdAt)} · Last staff response: ${ticket.lastResponseAt ? ui.date(ticket.lastResponseAt) : "No response recorded"}`), ui.button(ticket.status === support.STATUS.RESOLVED && support.database ? "Review Solution / Confirm Fix" : "View Conversation", () => ui.open(ticket.id))); $("student-support-tickets").append(card); });
       $("student-support-empty").hidden = all.length > 0; $("student-support-count").textContent = `${all.length} inquiries belonging to your account`; $("student-support-page").textContent = `Page ${page} of ${pages}`; $("student-support-prev").disabled = page <= 1; $("student-support-next").disabled = page >= pages;
-    } catch (error) { $("student-support-feedback").textContent = error.message; $("student-support-tickets").replaceChildren(); }
+    } catch (error) { $("student-support-feedback").textContent = (window.PortalMessages?.explain(error,"support") ?? "We couldn't complete this action. Please try again or contact support."); $("student-support-tickets").replaceChildren(); }
   }
   function advisories() {
     if (account()?.role !== "student") return;
@@ -48,7 +48,7 @@ window.initializeStudentHelp = () => {
   form.addEventListener("submit", async (event) => {
     event.preventDefault(); const submit = $("student-support-create-submit"); submit.disabled = true;
     try { const ticket = await support.create(Object.fromEntries(new FormData(form)), token); token = crypto.randomUUID(); form.reset(); dialog.close(); page = 1; renderTickets(); $("student-support-feedback").textContent = support.database ? `Ticket ${ticket.referenceNo} submitted successfully to portal support.` : `Inquiry ${ticket.id} saved in this browser only.`; }
-    catch (error) { $("student-support-create-feedback").textContent = error.message; } finally { submit.disabled = false; }
+    catch (error) { $("student-support-create-feedback").textContent = (window.PortalMessages?.explain(error,"support") ?? "We couldn't complete this action. Please try again or contact support."); } finally { submit.disabled = false; }
   });
   $("student-support-create-close").addEventListener("click", () => dialog.close()); dialog.addEventListener("close", () => $("student-contact-support").focus());
   search.addEventListener("submit", (event) => event.preventDefault()); search.addEventListener("input", renderFAQs);
