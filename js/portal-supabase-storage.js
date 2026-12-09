@@ -106,6 +106,7 @@
       correctionSubmittedAt: row.correction_submitted_at || "", approvedAt: row.approved_at || "",
       processingStartedAt: row.processing_started_at || "", readyAt: row.ready_at || "",
       releasedAt: row.released_at || "", releasedBy: row.release?.actor || row.released_by || "",
+      releasedById: row.released_by || "",
       releaseVerification: row.release_verification || "",
       processing: { checks: detailsObject(row.processing?.checks), notes: row.processing?.notes || [], events: [] },
       notifications: [], recipientVerification: null, recipientVerifications: [],
@@ -121,7 +122,7 @@
   function auditEntries(entries, entity, id) {
     return entries.filter(item => item.entity === entity && item.entity_id === id)
       .map(item => ({
-        action: item.action, previousStatus: item.previous_status || "",
+        id: item.id, action: item.action, previousStatus: item.previous_status || "",
         newStatus: item.new_status || "", actor: item.actor_name || "",
         actorRole: item.actor_role === "student" ? "student" : "staff",
         staff: item.actor_role === "staff" ? (item.actor_name || "") : "",
@@ -129,6 +130,19 @@
       }));
   }
 
+  // PostgREST normally caps a response at 1,000 rows. Read stable ID-ordered
+  // pages, never silently present the first page as the entire reporting dataset.
+  async function readAll(table) {
+    const result=[]; const size=500;
+    for(let offset=0;;offset+=size){
+      const query=client().from(table).select("*").order("id",{ascending:true});
+      const page=typeof query.range==="function"?await query.range(offset,offset+size-1):await query;
+      err(page);if(!Array.isArray(page.data))throw Error("Unable to load portal records.");
+      result.push(...page.data);
+      if(typeof query.range!=="function"||page.data.length<size)break;
+    }
+    return result;
+  }
   async function refresh() {
     const stamp = ++revision;
     loading = (async () => {
@@ -136,12 +150,12 @@
       if (authError) throw new Error(authError.message);
       if (!authData?.user?.id) throw new Error("Sign in to load requests.");
       const authId = authData.user.id;
-      const [rs, as, hs] = await Promise.all([
-        client().from("requests").select("*").order("created_at", { ascending: false }),
-        client().from("appointments").select("*").order("appt_date", { ascending: true }),
-        client().from("audit_log").select("*").order("created_at", { ascending: true }).limit(1000),
+      const [requestData, appointmentData, auditData] = await Promise.all([
+        readAll("requests"),readAll("appointments"),readAll("audit_log"),
       ]);
-      err(rs); err(as); err(hs);
+      const rs={data:requestData.sort((a,b)=>String(b.created_at||"").localeCompare(String(a.created_at||"")))};
+      const as={data:appointmentData.sort((a,b)=>String(a.appt_date||"").localeCompare(String(b.appt_date||"")))};
+      const hs={data:auditData.sort((a,b)=>String(a.created_at||"").localeCompare(String(b.created_at||"")))};
       if (stamp !== revision) return;
       const apptByRequest = new Map((as.data || []).map(row => [row.request_id, row]));
       const audit = hs.data || [];
@@ -420,7 +434,7 @@
     get DEFAULT_CAPACITY(){return window.PortalAppointmentPolicy?.get().DEFAULT_CAPACITY??baseAppointments.DEFAULT_CAPACITY;},
     listAll: listAppointments, listForStudent: appointmentsForStudent,
     get: getAppointment, getByRequest, summary: apptSummary, availability, validateSlot,
-    sourceInfo: () => ({ available: !lastLoadError, backend: "supabase", error: lastLoadError }),
+    sourceInfo: () => ({ available: Boolean(viewerId) && !lastLoadError, backend: "supabase", error: lastLoadError }),
     confirmAppointment: (id, actor, remarks) => modifyAppointment(id, actor, "Scheduled", remarks),
     checkIn: (id, actor) => modifyAppointment(id, actor, "Checked In"),
     completeAppointment: (id, actor, remarks) => modifyAppointment(id, actor, "Completed", remarks),
@@ -434,7 +448,7 @@
     ...baseRequests, listAll, listForStudent, get, getForStudent, create, refresh,
     updateStatus, studentResubmit, studentCancel,
     savePreparationCheck, addProcessingNote: unsupported, verifyRecipient: unsupported,
-    sourceInfo: () => ({ available: !lastLoadError, backend: "supabase", error: lastLoadError }),
+    sourceInfo: () => ({ available: Boolean(viewerId) && !lastLoadError, backend: "supabase", error: lastLoadError }),
     summary: (rows = listAll()) => baseRequests.summary(rows),
   });
 

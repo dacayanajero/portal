@@ -16,7 +16,10 @@
     "test:login": "node --test tests/login-auth-feedback.test.cjs",
     "test:login:browser": "node --test tests/login-feedback-browser.test.cjs",
     "test:fixed-capacity": "node --test tests/fixed-capacity.test.cjs",
-    "test:messages": "node --test tests/portal-messages.test.cjs"
+    "test:messages": "node --test tests/portal-messages.test.cjs",
+    "test:regression:unit": "node --test tests/appointment-policy.test.cjs tests/assistant-chat-ui.test.cjs tests/assistant-history.test.cjs tests/assistant-opening.test.cjs tests/enhanced-nlp.test.cjs tests/faq-ranker.test.cjs tests/fixed-capacity.test.cjs tests/login-auth-feedback.test.cjs tests/portal-messages.test.cjs tests/portal-nlp.test.cjs tests/services-navigation.test.cjs tests/report-release-reconciliation.test.cjs portal-booking-display-smoke.js portal-release-smoke.js portal-password-recovery-smoke.js portal-faq-edit-delete-smoke.js && node portal-supabase-auth-smoke.js",
+    "test:regression:browser": "node --test tests/login-feedback-browser.test.cjs tests/login-layout.test.cjs tests/service-purpose.test.cjs portal-appointment-time-picker-smoke.js",
+    "test:regression": "npm run test:regression:unit && npm run test:regression:browser"
   },
   "devDependencies": {
     "playwright": "^1.64.1"

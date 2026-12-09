@@ -11,9 +11,9 @@
   const definitions = Object.freeze([
     "All reporting days are inclusive Asia/Manila calendar days. Service, current request status, and current self-reported program filters combine.",
     "Total/Pending/In Processing Requests and request charts: requests submitted during the period; status is their current status, not historical status at period end.",
-    "Released Documents and release charts: unique requests with a valid Phase D handover-confirmed release snapshot dated in the period, regardless of submission date. Legacy Released status without a valid snapshot is excluded.",
+    "Released Documents and release charts: unique requests with a valid staff-recorded release dated in the period (or a valid legacy handover-confirmed record), regardless of submission date. Legacy Released status without a valid snapshot is excluded.",
     "Appointments: unique appointments by their current scheduled appointment date, not booking or completion date. Request Status applies through the linked request; appointments without that link are excluded only when that filter requires it.",
-    "Average Processing Time: mean elapsed calendar hours from recorded approval to actual release for valid release snapshots during the period; missing, future or reversed timestamps are excluded, never treated as zero.",
+    "Average Processing Time: mean elapsed calendar hours from recorded approval to actual release for valid recorded releases during the period; missing, future or reversed timestamps are excluded, never treated as zero.",
     "Approval → Processing Start and Processing Start → Ready use records whose interval endpoint is in the period. No working-hour, SLA or deadline assumptions are applied.",
     "Program: current self-reported profile from the authorized student-record source, not verified enrollment or historical program at submission. Unknown programs remain in All Programs.",
     "Approval/rejection activity counts unique requests with a recorded status-changing approval/rejection history event in the period, independent of submission date. Reschedules are separate actual events, never extra appointments.",
@@ -110,7 +110,15 @@
     const releases = requestScope.filter((request) => {
       const release = request.release;
       if (!release) return false;
-      const valid = request.status === S.RELEASED && release.requestId === request.id && typeof release.reference === "string" && release.reference.trim() && release.handoverConfirmed === true && timestamp(release.timestamp) !== null && timestamp(release.timestamp) <= generatedTime && !seenRelease.has(release.reference);
+      // Patch 6 records the staff release without the obsolete handoverConfirmed
+      // flag. Require the authenticated staff ID, official timestamp, matching
+      // request reference and document; do not invent a recipient confirmation.
+      const releaseTime=timestamp(release.timestamp);
+      const staffRecorded=requestInfo.backend==="supabase" && request.source==="Portal" && Boolean(request.releasedById)
+        && release.reference==="REL-"+request.id && release.documentType===request.documentType
+        && releaseTime!==null && releaseTime===timestamp(request.releasedAt);
+      const evidence=requestInfo.backend==="supabase"?staffRecorded:release.handoverConfirmed===true;
+      const valid = request.status === S.RELEASED && release.requestId === request.id && typeof release.reference === "string" && release.reference.trim() && evidence && releaseTime !== null && releaseTime <= generatedTime && !seenRelease.has(release.reference);
       if (!valid) { invalidReleases++; return false; }
       seenRelease.add(release.reference); validReleaseIds.add(request.id); return inPeriod(release.timestamp);
     });
@@ -128,7 +136,9 @@
     };
     const approvalActivity = requestScope.filter((request) => request.history.some((event) => event.action === "Approved by Staff" && event.newStatus === S.APPROVED && event.previousStatus === S.PENDING && inPeriod(event.timestamp))).length;
     const rejectionActivity = requestScope.filter((request) => request.history.some((event) => event.action === "Request Rejected" && event.newStatus === S.REJECTED && event.previousStatus === S.PENDING && inPeriod(event.timestamp))).length;
-    const reschedules = new Set(appointmentScope.flatMap((appointment) => (appointment.rescheduleHistory || []).filter((event) => inPeriod(event.timestamp)).map((event) => `${appointment.id}:${event.timestamp}:${event.from?.date}:${event.from?.start}:${event.to?.date}:${event.to?.start}`))).size;
+    const reschedules = new Set(appointmentScope.flatMap((appointment) => requestInfo.backend==="supabase"
+      ? (appointment.history||[]).filter(event=>event.action==="Rescheduled"&&inPeriod(event.timestamp)).map(event=>event.id||appointment.id+":"+event.timestamp)
+      : (appointment.rescheduleHistory || []).filter((event) => inPeriod(event.timestamp)).map((event) => `${appointment.id}:${event.timestamp}:${event.from?.date}:${event.from?.start}:${event.to?.date}:${event.to?.start}`))).size;
     const activeAppointments = [A.PENDING, A.SCHEDULED, A.CHECKED_IN];
     const upcoming = appointmentCohort.filter((appointment) => activeAppointments.includes(appointment.status) && `${appointment.date}T${appointment.start}` > appointments.manilaDateTime()).length;
     const quantities = releases.map((request) => { const value = request.release.copies; return /^(?:[1-9]\d*)$/.test(String(value ?? "")) && Number.isSafeInteger(Number(value)) ? Number(value) : null; });
@@ -143,7 +153,7 @@
     let releaseStaffGroups = null;
     if (caps.includes("staffMetrics")) {
       const groups = new Map();
-      releases.forEach((request) => { const release = request.release; const key = release.staffId || "unattributed"; if (!groups.has(key)) groups.set(key, { label: release.staffId ? `${release.actor || "Not recorded"} · ${release.staffId}` : "Unattributed staff (stable ID unavailable)", value: 0 }); groups.get(key).value++; });
+      releases.forEach((request) => { const release = request.release; const key = request.releasedById || release.staffId || "unattributed"; if (!groups.has(key)) groups.set(key, { label: key !== "unattributed" ? `${release.actor || "Not recorded"} · ${key}` : "Unattributed staff (stable ID unavailable)", value: 0 }); groups.get(key).value++; });
       releaseStaffGroups = [...groups.values()];
     }
     const report = {
