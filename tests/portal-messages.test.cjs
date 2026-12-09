@@ -6,7 +6,7 @@ test("technical errors never expose raw diagnostics",()=>{
 });
 test("meaningful actions remain clear",()=>{
  assert.match(m.error({message:"That time slot is already full"},"request"),/fully booked/);
- assert.match(m.error({message:"You already have this document request for the same academic year and semester."},"request"),/already requested/);
+ assert.equal(m.error({message:"You already have this document request for the same academic year and semester."},"request"),"You already requested this document. Check My Request or contact support if you need another copy.");
  assert.equal(m.error({message:"Your current password is incorrect."},"password"),"Your current password is incorrect.");
  assert.match(m.error({status:429},"signup"),/wait a few minutes/);
  assert.match(m.error({status:401},"account"),/sign in again/);
