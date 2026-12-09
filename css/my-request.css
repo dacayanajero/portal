@@ -68,6 +68,27 @@ html[data-theme="dark"] .student-request-card {
   gap: 12px;
 }
 
+.student-pickup-reminder {
+  margin: 0 0 16px;
+  min-width: 0;
+  padding: 10px 14px;
+  border: 1px solid #ead99d;
+  border-left: 3px solid #b88b20;
+  border-radius: 8px;
+  background: #fff8df;
+  color: #694d0b;
+  font-size: 12.5px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+html[data-theme="dark"] .student-pickup-reminder {
+  border-color: #786637;
+  border-left-color: #e8bd60;
+  background: #3a3222;
+  color: #f2d99e;
+}
+
 .student-request-list-card-head {
   display: flex;
   align-items: center;
