@@ -10,19 +10,22 @@ const recovery = "#type=recovery&access_token=sample-access&refresh_token=sample
 const resetScript = readFileSync("js/reset-password.js", "utf8");
 const requestScript = readFileSync("js/accounts.js", "utf8");
 
-test("request uses the sign-in email and the portal subdirectory", async () => {
+for (const [page, expected] of [
+  ["https://example.org/portal/index.html?source=test#/services", callback],
+  ["https://example.org/#/services", "https://example.org/reset-password.html"],
+]) test("request uses the sign-in email and correct recovery URL: " + page, async () => {
   let providerError = null;
   const auth = {
     onAuthStateChange() {},
     async resetPasswordForEmail(email, { redirectTo }) {
       assert.equal(email, "student@example.org");
-      assert.equal(redirectTo, callback);
+      assert.equal(redirectTo, expected);
       return { error: providerError };
     },
   };
-  const window = { location: new URL("https://example.org/portal/index.html?source=test#/services"),
+  const window = { location: new URL(page), addEventListener() {}, setInterval() {},
     PortalSupabase: { configured: true, client: { auth } } };
-  vm.runInNewContext(requestScript, { window, URL });
+  vm.runInNewContext(requestScript, { window, URL, document: { addEventListener() {} } });
   const request = () => window.PortalAccounts.requestPasswordReset(" Student@Example.org ");
   await request();
   providerError = { code: "user_not_found" };
@@ -41,7 +44,13 @@ test("the Forgot Password form validates email, sends once and displays the ackn
   const form = { elements: { email }, querySelectorAll: () => [email],
     querySelector: (selector) => selector.includes("label") ? { textContent: "Email address" } : button,
     addEventListener(_name, listener) { this.submit = () => listener({ preventDefault() {} }); } };
+  // Current login initialization also binds registration validation fields.
+  const fields = new Map();
   const document = { querySelectorAll: () => [], addEventListener() {},
+    getElementById(id) {
+      if (!fields.has(id)) fields.set(id, { addEventListener() {}, textContent: "" });
+      return fields.get(id);
+    },
     querySelector(selector) {
       if (selector === "#recovery-form") return form;
       if (selector === "#recovery-status") return status;
