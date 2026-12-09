@@ -171,3 +171,9 @@ html[data-theme="dark"] .student-assistant-launcher { background: var(--theme-su
 /* Count remains visible even when the history details are collapsed. */
 #assistant-dialog .academic-chat-count { margin-left: 5px; font-weight: 500; color: var(--chat-muted); }
 #assistant-dialog .academic-chat-history select { max-width: 100%; text-overflow: ellipsis; }
+
+/* Archived chat is view-only; keep the transcript scrollable and the new chat action visible. */
+#assistant-dialog .academic-chat-archive { display:flex; flex:0 0 auto; flex-wrap:wrap; align-items:center; gap:5px 8px; padding:8px 10px; border:1px solid var(--chat-line); border-radius:11px; background:var(--chat-canvas); color:var(--chat-ink); font-size:.75rem; }
+#assistant-dialog .academic-chat-archive strong, #assistant-dialog .academic-chat-archive span { flex:1 1 100%; }
+#assistant-dialog .academic-chat-archive span { color:var(--chat-muted); }
+#assistant-dialog :is(.academic-chat-archive,.academic-chat-composer)[hidden] { display:none; }

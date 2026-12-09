@@ -1142,6 +1142,7 @@ window.initializePortalDashboard = () => {
       <div class="academic-chat-message is-assistant academic-chat-welcome" data-chat-welcome role="status" hidden><div class="academic-chat-bubble" aria-label="Assistant"></div></div>
       <div class="academic-chat-thread" data-chat-transcript role="log" aria-label="Conversation messages" aria-live="polite"></div>
       <p class="academic-chat-status" data-chat-status role="status"></p>
+      <div class="academic-chat-archive" data-chat-archive role="status" hidden><strong>Read-only conversation</strong><span>This is a saved chat. Start a new chat to ask another question.</span><button type="button" class="chat-tool chat-new" data-chat-start>＋ New chat</button></div>
       <form class="academic-chat-composer" data-chat-form>
         <input data-chat-input aria-label="Ask a follow-up question" maxlength="2000" placeholder="Type your message here…" required autocomplete="off">
         <button class="academic-chat-send" type="submit" aria-label="Send message"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m22 2-7 20-4-9-9-4 20-7Z"/><path d="M22 2 11 13"/></svg></button>
@@ -1153,7 +1154,11 @@ window.initializePortalDashboard = () => {
     const list = find("list"), transcript = find("transcript"), status = find("status"), input = find("input");
     const setBusy = value => {
       historyControls.uiBusy = value;
+      const archived = history.readOnly();
+      find("archive").hidden = !archived;
+      find("form").hidden = archived;
       for (const el of panel.querySelectorAll("button,select,input")) el.disabled = value;
+      if (archived) for (const el of find("form").querySelectorAll("button,input")) el.disabled = true;
       if (!value) {
         const available = history.available();
         find("delete").disabled = !available || !history.active();
@@ -1223,18 +1228,20 @@ window.initializePortalDashboard = () => {
       finally { if (valid()) setBusy(false); }
     }
     find("refresh").addEventListener("click",()=>action(async valid=>{await historyControls.sync({restoreLatest:true});}));
-    find("new").addEventListener("click",()=>{
+    function startNewChat(){
       if (history.busy() || historyControls.uiBusy) return;
       historyControls.autoRestorePending = false;
       if (!history.available()) {
         history.newChat(); clearAnswer(); transcript.replaceChildren(); input.value="";
-        list.value=""; status.textContent=""; return;
+        list.value=""; status.textContent=""; setBusy(false); return;
       }
       action(async valid=>{
         history.newChat(); clearAnswer(); transcript.replaceChildren(); input.value="";
         await refreshList();
       });
-    });
+    }
+    find("new").addEventListener("click",startNewChat);
+    find("start").addEventListener("click",startNewChat);
     find("delete").addEventListener("click",()=>{
       const id = history.active();
       if (!id || !window.confirm("Permanently delete this conversation and its messages?")) return;
@@ -1260,7 +1267,7 @@ window.initializePortalDashboard = () => {
     find("form").addEventListener("submit",event=>{
       event.preventDefault();
       const query = input.value.trim();
-      if (!query || history.busy()) return;
+      if (!query || history.busy() || history.readOnly()) return;
       input.value = ""; askAssistant(query);
     });
     historyControls.refresh = refreshList;
@@ -1284,7 +1291,7 @@ window.initializePortalDashboard = () => {
       if (!id || history.active() !== id) return;
       // Do not replace live transcript on reopening/refresh: it can contain
       // intentionally unsaved private turns. Reload only an empty thread.
-      if (restoreLatest && transcript.childElementCount) return;
+      if (transcript.childElementCount) return;
       const rows = await history.messages(id);
       if (stamp !== historyTurn) return;
       transcript.replaceChildren();
@@ -1310,6 +1317,13 @@ window.initializePortalDashboard = () => {
     if (!assistantDialog.open) assistantDialog.show();
     if (history?.busy() || historyControls?.uiBusy) {
       if (historyControls) historyControls.status.textContent = "The assistant is finishing another action. You can ask again when it finishes.";
+      return false;
+    }
+    if (history?.readOnly?.()) {
+      if (historyControls) {
+        historyControls.options.open = true;
+        historyControls.status.textContent = "This saved conversation is read-only. Start a new chat to ask a question.";
+      }
       return false;
     }
     if (historyControls?.welcome) historyControls.welcome.hidden = true;

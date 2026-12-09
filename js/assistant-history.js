@@ -6,7 +6,7 @@
   const client = () => window.PortalSupabase?.configured ? window.PortalSupabase.client : null;
   const account = () => window.PortalProfile?.snapshot()?.account;
   const owner = () => account()?.role === "student" ? account().accountNumber : null;
-  let generation = 0, active = null, busy = false, boundUser = null;
+  let generation = 0, active = null, busy = false, boundUser = null, readOnly = false;
   // Best-effort minimization, not a complete PII detector. No secrets are sent
   // to an external model: this assistant interprets the query locally.
   const sensitive = text => /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}|\b(?:password|passcode|otp|pin|verification code|access token|api key|student (?:id|number))\s*(?:is\s+|[:=]\s*|\s+)(?=[^\s?.!,;]{3,})(?!(?:reset|change|forgot|required|number|field|format|please|what|where|how|not|can|should)\b)[^\s?.!,;]+|\b(?:09\d{9}|\+63[\s-]?9\d{9})\b|\b\d{4}-\d{4,8}\b|\b(?:eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+)\b/i.test(String(text??""));
@@ -15,7 +15,7 @@
   const safeTitle = answer => safeTitles.has(answer.service) ? answer.service+" chat" : answer.intent==="appointment_policy"||answer.intent==="appointment" ? "Appointment guidance" : "Academic services chat";
   const stale = () => new Error("Your assistant session changed. Please try again.");
   function reset() {
-    generation++; active = null; busy = false; boundUser = null;
+    generation++; active = null; busy = false; boundUser = null; readOnly = false;
     original.reset();
   }
   for (const event of ["portal:login","portal:beforelogout","portal:logout","portal:sessioninvalidated"]) {
@@ -73,23 +73,23 @@
   const open = id => run(async ctx => {
     await owned(ctx,id);
     const messages = await read(ctx,id);
-    check(ctx); active = id; original.reset();
-    // Historical replies are snapshots, not fresh academic records.
-    // Recover only the topic from owned user messages; never reuse historical answers as live facts.
-    original.restoreContext?.(messages);
+    check(ctx); active = id; readOnly = true; original.reset();
+    // A reopened saved chat is an archive, never a writable conversation.
+    // Do not restore its topic into a future conversation.
     return messages;
   });
   function newChat() {
     if (busy) throw new Error("Please finish the current assistant action first.");
-    active = null; original.reset();
+    active = null; readOnly = false; original.reset();
   }
   const remove = id => run(async ctx => {
     const rows = await result(ctx,ctx.sb.from("ai_conversations").delete()
       .eq("id",id).eq("user_id",ctx.uid).select("id"));
     if (rows.length !== 1) throw new Error("Conversation not found or not accessible.");
-    if (active === id) {active = null; original.reset();}
+    if (active === id) {active = null; readOnly = false; original.reset();}
   });
   async function respond(question) {
+    if (readOnly) throw new Error("This saved conversation is read-only. Start a new chat to ask a question.");
     const query = String(question ?? "").trim();
     if (!query || !client() || !owner()) return original.respond(question);
     const stamp = generation, user = owner();
@@ -124,7 +124,7 @@
     }
   }
   window.PortalAssistantHistory = Object.freeze({
-    list,open,newChat,remove,respond,messages:id=>run(async ctx=>{await owned(ctx,id);return read(ctx,id);}),active:()=>active,busy:()=>busy,
+    list,open,newChat,remove,respond,messages:id=>run(async ctx=>{await owned(ctx,id);return read(ctx,id);}),active:()=>active,busy:()=>busy,readOnly:()=>readOnly,
     available:()=>Boolean(client() && owner())
   });
   window.PortalAIService = Object.freeze({...original,respond,

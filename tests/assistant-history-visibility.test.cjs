@@ -16,3 +16,10 @@ test("new chat, welcome, unsaved turn and empty history are preserved",async()=>
 test("reopening an active conversation does not discard private unsaved turns",async()=>{const s=fixture({active:"recent",existing:true});await s.historyControls.sync({restoreLatest:true});assert.deepEqual(s.calls,[]);assert.deepEqual(s.messages,["unsaved private turn"]);});
 test("login/session change prevents stale restoration",async()=>{const s=fixture();s.ctx.refreshList=async()=>{s.ctx.historyTurn++;return [{id:"old"}]};await s.historyControls.sync({restoreLatest:true});assert.deepEqual(s.calls,[]);});
 test("counts, dates and load-failure state are rendered distinctly",()=>{assert.match(src,/No saved chats yet/);assert.match(src,/Could not load/);assert.match(src,/data-chat-count aria-live="polite"/);assert.match(src,/Asia\/Manila/);});
+
+test("archive UI hides composer and blocks dashboard questions until New chat",()=>{
+ assert.match(src,/data-chat-archive role="status" hidden/);
+ assert.match(src,/find\("form"\)\.hidden = archived/);
+ assert.match(src,/history\?\.readOnly\?\.\(\)/);
+ assert.match(src,/find\("start"\)\.addEventListener\("click",startNewChat\)/);
+});

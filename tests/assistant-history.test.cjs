@@ -85,3 +85,26 @@ test("credential, identifier and private status turns are not persisted",async()
   await h.respond("forgot password");
   assert.equal(s.rows.ai_messages.length,4);
 });
+
+test("archived chats are read-only after logout and cannot receive new messages",async()=>{
+ const s=setup(),h=s.history;
+ await h.respond("grade slip");const old=h.active();
+ await h.respond("requirements");
+ assert.equal(h.readOnly(),false);
+ s.switchUser("a");
+ assert.equal(h.active(),null);
+ assert.equal((await h.list()).length,1);
+ assert.equal((await h.open(old)).length,4);
+ assert.equal(h.readOnly(),true);
+ await assert.rejects(h.respond("new question"),/read-only/);
+ await assert.rejects(s.window.PortalAIService.answer("new question"),/read-only/);
+ assert.equal(s.rows.ai_messages.length,4);
+ h.newChat();assert.equal(h.readOnly(),false);
+ await h.respond("registration");
+ assert.notEqual(h.active(),old);
+ assert.equal(s.rows.ai_conversations.length,2);
+ assert.equal(s.rows.ai_messages.filter(m=>m.conversation_id===old).length,4);
+ s.switchUser("b");assert.equal(h.readOnly(),false);
+ assert.equal((await h.list()).length,0);
+ await assert.rejects(h.open(old));
+});
