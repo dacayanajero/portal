@@ -117,7 +117,7 @@ window.initializeStaffReports = () => {
       const dataset = service.exportData($("report-export-type").value, applied, options());
       const url = URL.createObjectURL(new Blob([window.PortalReportExport.csv(dataset)], { type: "text/csv;charset=utf-8" }));
       const link = el("a"); link.href = url; link.download = dataset.filename; link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
-      dialog.close(); $("report-feedback").textContent = "CSV download requested using the applied filters. No report file or secure export audit was saved in browser storage.";
+      dialog.close(); $("report-feedback").textContent = "CSV download requested using the applied filters. No secure export audit was recorded.";
     } catch (error) { $("report-export-feedback").textContent = (window.PortalMessages?.explain(error,"report") ?? "We couldn't complete this action. Please try again or contact support."); }
     finally { setTimeout(() => { pending = false; $("report-export-confirm").disabled = false; dirty(); }, 1000); }
   });
