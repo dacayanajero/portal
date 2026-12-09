@@ -807,6 +807,24 @@ window.initializePortalDashboard = () => {
     return panel;
   }
 
+  // The reminder applies after approval and disappears after release/cancellation.
+  function buildPickupReminder(request) {
+    const { APPROVED, PROCESSING, READY } = requestService.STATUS;
+    if (![APPROVED, PROCESSING, READY].includes(request.status)) return null;
+    const note = document.createElement("p");
+    note.className = "student-pickup-reminder";
+    const label = document.createElement("strong");
+    label.textContent = "Reminder: ";
+    const confirmation = document.createElement("strong");
+    confirmation.textContent = "a screenshot of your pickup confirmation";
+    const schoolId = document.createElement("strong");
+    schoolId.textContent = "school ID";
+    note.append(label, document.createTextNode("Please present "), confirmation,
+      document.createTextNode(" and your "), schoolId,
+      document.createTextNode(" when claiming your document. No printed receipt is required. Only visit for pickup once your request is ready and you have a confirmed schedule."));
+    return note;
+  }
+
   function buildRequestPickup(request, panel) {
     const pickup = document.createElement("section");
     pickup.className = "request-pickup";
@@ -908,6 +926,8 @@ window.initializePortalDashboard = () => {
     actions.style.display = "none";
 
     card.append(head, submitted);
+    const reminder = buildPickupReminder(request);
+    if (reminder) card.append(reminder);
     return card;
   }
 
@@ -926,7 +946,10 @@ window.initializePortalDashboard = () => {
     const activity = buildRequestActivity(request);
     const panel = buildRequestDetails(request);
     const pickup = buildRequestPickup(request, panel);
-    detail.append(back, summary, progress, activity, pickup, panel);
+    detail.append(back, summary, progress, activity, pickup);
+    const reminder = buildPickupReminder(request);
+    if (reminder) detail.append(reminder);
+    detail.append(panel);
     return detail;
   }
 
