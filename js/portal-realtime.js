@@ -7,7 +7,7 @@
   let channel = null, uid = null, generation = 0, connected = false;
   let debounce = null, periodic = null, running = false, pending = new Set();
   let inbox = [], initialized = false, announcementsSeen = null, inboxError = "";
-  const groups = ["requests", "announcements", "inbox", "support", "faqs"];
+  const groups = ["requests", "announcements", "inbox", "support", "faqs", "availability"];
   const notify = () => document.dispatchEvent(new Event("portal:notificationschanged"));
 
   function toast(title) {
@@ -95,7 +95,7 @@
     pending.clear(); running=true;
     try {
       const results=await Promise.allSettled(work.map(name=>name==="requests"
-        ?window.PortalRequestService.refresh():name==="announcements"
+        ?window.PortalRequestService.refresh():name==="availability"?window.PortalAppointmentPolicy?.refreshAvailability():name==="announcements"
         ?loadAnnouncements(epoch):name==="support"?window.PortalSupportService.refresh?.():name==="faqs"?window.PortalFAQService.refresh?.():loadInbox(epoch)));
       if(epoch===generation) results.forEach(r=>{if(r.status==="rejected") console.warn("Live sync:",r.reason?.message||r.reason);});
     } finally {
@@ -118,6 +118,8 @@
     const {data,error}=await sb.auth.getSession();
     if(error||!data?.session||epoch!==generation) return;
     uid=data.session.user.id;
+    try{await window.PortalAppointmentPolicy?.refresh();}catch{};
+    if(epoch!==generation)return;
     // INSERT/UPDATE only: DELETE events cannot be filtered with normal RLS
     // semantics. The reconciliation query handles deletes/archiving/expiry.
     const bindings=[
@@ -135,6 +137,11 @@
         });
       });
     });
+    // Global signals contain only a date and revision, never appointment/student IDs.
+    // Separate event binding is safe under the new table RLS; polling remains the fallback.
+    if(window.PortalAppointmentPolicy?.get().FIXED_CAPACITY){
+      for(const event of ["INSERT","UPDATE"])live=live.on("postgres_changes",{event,schema:"public",table:"appointment_availability_signals"},()=>{if(epoch===generation)enqueue("availability");});
+    }
     channel=live;
     live.subscribe(status=>{
       if(epoch!==generation) return;

@@ -40,8 +40,10 @@
       const state=window.PortalAppointmentPolicy?.slotState?.(dateInput?.value,input.value);
       changeDate.hidden=!(dateInput?.value&&input.value&&state&&!state.available);
       const full=["full","date_full"].includes(state?.reason);
-      slotFeedback.hidden=!full;
-      slotFeedback.textContent=full?state.message:"";
+      const count=state?.available&&Number.isInteger(state.remaining)?`${state.remaining} of ${state.capacity} slots available`:"";
+      slotFeedback.hidden=!full&&!count;
+      slotFeedback.textContent=full?state.message:count;
+      slotFeedback.className=full?"field-error":"appointment-availability-count";
     }
     changeDate.addEventListener("click",()=>{
       close();
@@ -60,6 +62,8 @@
         const option=new Option(`${hour%12||12} ${hour>=12?"PM":"AM"}`,String(hour));
         option.disabled=!Array.from({length:60},(_,m)=>m).some(m=>available(time(hour,m)));
         if(option.disabled&&Array.from({length:60},(_,m)=>m).some(m=>window.PortalAppointmentPolicy?.slotState?.(dateInput?.value,time(hour,m),false,false).reason==="full"))option.textContent+=" — Full";
+        const policy=window.PortalAppointmentPolicy;
+        if(policy?.get().FIXED_CAPACITY){const start=time(hour,0),cap=policy.capacityFor(start),left=policy.remainingFor(dateInput?.value,start);if(!cap)continue;option.textContent=`${hour%12||12} ${hour>=12?"PM":"AM"}`+(left===null?"":` — ${left===0?"Full":left+" of "+cap+" available"}`);}
         hours.add(option);
       }
     }
@@ -84,6 +88,7 @@
     function updateNote(){
       const policy=window.PortalAppointmentPolicy;
       if(!policy)return;
+      minuteLabel.hidden=Boolean(policy.get().FIXED_CAPACITY);
       const status=policy.availabilityStatus?.(dateInput?.value);
       note.textContent=!dateInput?.value?"Choose an appointment date first.":!policy.isReady()?"Appointment policy unavailable. Refresh and try again.":status&&!status.ready?(status.error?"Availability could not be verified. You can select a time, but Next will stay disabled until availability is confirmed.":"Checking availability. You can select a time; Next will be enabled only after availability is confirmed."):policy.summary();
       retry.hidden=!status?.error;
