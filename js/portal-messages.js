@@ -67,7 +67,8 @@
   if(status===403||code==="42501"||/permission denied|row.level security|not authorized|permission required|does not have .*permission/i.test(raw))return "You do not have permission to do this. Contact portal support if you need access.";
   if(code==="23505")return context==="request"?"This request may already exist. Check My Request before trying again.":"This record may already exist. Refresh and check before trying again.";
   if(code==="PGRST202"||/schema cache|could not find the function|server.side workflow migration/i.test(raw))return "This feature is temporarily unavailable. Please contact portal support if the problem continues.";
-  if(status===0||status>=500||/failed to fetch|network error|network request failed|connection (?:failed|error|refused)|load failed|supabase.*unavailable|supabase not configured/i.test(raw))return "We couldn't connect to the portal. Check your internet connection and try again.";
+  if(status>=500)return "The portal is temporarily unavailable. Please try again later.";
+  if(status===0||/failed to fetch|network error|network request failed|connection (?:failed|error|refused)|load failed|supabase.*unavailable|supabase not configured/i.test(raw))return "We couldn't connect to the portal. Check your internet connection and try again.";
   return fallback[context]||fallback.general;
  }
  function explain(error,context){
