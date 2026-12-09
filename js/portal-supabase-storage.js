@@ -362,7 +362,7 @@
       baseAppointments.toMinutes(r.start) < baseAppointments.toMinutes(end) &&
       baseAppointments.toMinutes(start) < baseAppointments.toMinutes(r.end)).length;
     const policy=window.PortalAppointmentPolicy;
-    const cap=policy?.capacityFor(start) ?? 1;
+    const cap=policy?.capacityFor?.(start) ?? policy?.get?.()?.DEFAULT_CAPACITY ?? 1;
     if(policy?.get().FIXED_CAPACITY){const remaining=policy.remainingFor(date,start);if(remaining===null){void policy.loadAvailability(date);return {booked:0,capacity:cap,remaining:0,status:"Availability not configured"};}return {booked:cap-remaining,capacity:cap,remaining,status:remaining===0?"Fully Booked":"Available (subject to confirmation)"};}
     return { booked, capacity: cap, remaining: Math.max(0, cap - booked),
       status: booked>=cap ? "Fully Booked" : "Available (subject to confirmation)" };

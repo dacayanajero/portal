@@ -3,6 +3,14 @@
 -- Existing request and appointment rows are not rewritten or deleted.
 begin;
 lock table public.requests, public.appointments in share row exclusive mode;
+-- Require lifecycle and dynamic-policy prerequisites, not just a merged PR.
+do $ begin
+ if not exists(select 1 from pg_trigger where tgrelid='public.requests'::regclass and tgname='requests_sync_terminal_appointments' and tgenabled<>'D')
+ or not exists(select 1 from pg_trigger where tgrelid='public.appointments'::regclass and tgname='appointments_guard_terminal_request' and tgenabled<>'D')
+ or not exists(select 1 from pg_trigger where tgrelid='public.app_settings'::regclass and tgname='appointment_policy_validate' and tgenabled<>'D') then
+  raise exception 'Apply and verify patch 10 and PR #47 booking recovery before patch 13';
+ end if;
+end $;
 
 create or replace function public.appointment_fixed_slots()
 returns table(start_time time, end_time time, capacity integer)
