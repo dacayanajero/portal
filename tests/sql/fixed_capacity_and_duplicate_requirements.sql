@@ -40,10 +40,10 @@ begin
  if (select count(*) from public.document_types where name in ('Grade Slip','Registration Form','ID Printing') and is_active)<>3 then
   raise exception 'Seed the three active service types in staging';
  end if;
- select current_date+i into day_to_book from generate_series(60,120) g(i)
- where coalesce(public.setting('operating_days') @> to_jsonb(extract(isodow from current_date+i)::int),false)
- and not exists(select 1 from public.closed_dates c where c.closed_date=current_date+i)
- and not exists(select 1 from public.appointments a where a.appt_date=current_date+i)
+ select current_date+g.offset_day into day_to_book from generate_series(60,120) g(offset_day)
+ where coalesce(public.setting('operating_days') @> to_jsonb(extract(isodow from current_date+g.offset_day)::int),false)
+ and not exists(select 1 from public.closed_dates c where c.closed_date=current_date+g.offset_day)
+ and not exists(select 1 from public.appointments a where a.appt_date=current_date+g.offset_day)
  limit 1;
  if day_to_book is null then raise exception 'No unused future test date'; end if;
 
