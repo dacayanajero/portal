@@ -7,7 +7,7 @@ function fixture({pending=true,welcome=false,existing=false,active=null,saved=[{
  const messages=existing?["unsaved private turn"]:[],calls=[];
  const transcript={get childElementCount(){return messages.length},replaceChildren(){messages.length=0}};
  const historyControls={autoRestorePending:pending,welcome:{hidden:!welcome},options:{open:false}};
- const list={value:""};const ctx={historyTurn:0,historyControls,transcript,list,refreshList:async()=>saved,append:(role,content)=>messages.push(content),history:{available:()=>true,active:()=>active,open:async id=>{calls.push(id);active=id;return [{role:"user",content:"saved question"}]},messages:async id=>{calls.push(id);return [{role:"assistant",content:"saved answer"}]}}};
+ const list={value:""};const ctx={historyTurn:0,historyControls,transcript,list,selectHistoryRow:id=>{list.value=id;},refreshList:async()=>saved,append:(role,content)=>messages.push(content),history:{available:()=>true,active:()=>active,open:async id=>{calls.push(id);active=id;return [{role:"user",content:"saved question"}]},messages:async id=>{calls.push(id);return [{role:"assistant",content:"saved answer"}]}}};
  vm.runInNewContext(src.slice(start,end),ctx);
  return {ctx,calls,messages,list,historyControls};
 }
@@ -22,4 +22,12 @@ test("archive UI hides composer and blocks dashboard questions until New chat",(
  assert.match(src,/find\("form"\)\.hidden = archived/);
  assert.match(src,/history\?\.readOnly\?\.\(\)/);
  assert.match(src,/find\("start"\)\.addEventListener\("click",startNewChat\)/);
+});
+
+test("Messenger-style history renders selectable conversation rows rather than a dropdown",()=>{
+ assert.match(src,/data-chat-list aria-label="Saved conversations" role="group"/);
+ assert.match(src,/item\.dataset\.conversationId = row\.id/);
+ assert.match(src,/title\.textContent = row\.title/);
+ assert.match(src,/list\.addEventListener\("click"/);
+ assert.doesNotMatch(src,/<select[^>]*data-chat-list/);
 });

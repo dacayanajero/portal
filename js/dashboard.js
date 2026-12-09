@@ -1111,7 +1111,7 @@ window.initializePortalDashboard = () => {
   function clearHistoryUI() {
     historyTurn++;
     if (!historyControls) return;
-    historyControls.list.replaceChildren(new Option("Select a saved chat",""));
+    historyControls.list.replaceChildren();
     historyControls.count.textContent = "Saved chats have not been loaded yet.";
     historyControls.autoRestorePending = true;
     historyControls.transcript.replaceChildren();
@@ -1128,16 +1128,13 @@ window.initializePortalDashboard = () => {
     panel.className = "academic-chat";
     panel.innerHTML = `
       <details class="academic-chat-options" data-chat-options>
-      <summary>Chat history &amp; controls <span class="academic-chat-count" data-chat-count aria-live="polite"></span></summary>
+      <summary>Chats <span class="academic-chat-count" data-chat-count aria-live="polite"></span></summary>
       <div class="academic-chat-toolbar">
         <button type="button" class="chat-tool chat-new" data-chat-new><span aria-hidden="true">＋</span> New chat</button>
         <button type="button" class="chat-tool" data-chat-refresh>Refresh</button>
         <button type="button" class="chat-tool chat-delete" data-chat-delete>Delete chat</button>
       </div>
-      <div class="academic-chat-history">
-        <label for="academic-chat-history">Saved conversations</label>
-        <select id="academic-chat-history" data-chat-list><option value="">Select a saved chat</option></select>
-      </div>
+      <div class="academic-chat-history-list" data-chat-list aria-label="Saved conversations" role="group"></div>
       </details>
       <div class="academic-chat-message is-assistant academic-chat-welcome" data-chat-welcome role="status" hidden><div class="academic-chat-bubble" aria-label="Assistant"></div></div>
       <div class="academic-chat-thread" data-chat-transcript role="log" aria-label="Conversation messages" aria-live="polite"></div>
@@ -1163,7 +1160,7 @@ window.initializePortalDashboard = () => {
         const available = history.available();
         find("delete").disabled = !available || !history.active();
         find("refresh").disabled = !available;
-        list.disabled = !available;
+        for (const item of list.querySelectorAll("button")) item.disabled = !available;
       }
     };
     historyControls = {list,transcript,status,input,setBusy,options:find("options"),welcome:find("welcome"),count:find("count"),autoRestorePending:true};
@@ -1195,6 +1192,48 @@ window.initializePortalDashboard = () => {
       assistantRoute = "services";
       document.querySelector("#assistant-services").textContent = "Explore services";
     }
+    function selectHistoryRow(id) {
+      for (const item of list.querySelectorAll("[data-conversation-id]")) {
+        const selected = item.dataset.conversationId === id;
+        item.setAttribute("aria-pressed", String(selected));
+        item.classList.toggle("is-selected", selected);
+      }
+    }
+    function renderHistoryRows(rows) {
+      list.replaceChildren();
+      if (!rows.length) {
+        const empty = document.createElement("p");
+        empty.className = "academic-chat-empty";
+        empty.textContent = "No saved conversations yet. Start a new chat.";
+        list.append(empty);
+        return;
+      }
+      for (const row of rows) {
+        const item = document.createElement("button");
+        item.type = "button";
+        item.className = "academic-chat-list-item";
+        item.dataset.conversationId = row.id;
+        item.disabled = historyControls.uiBusy;
+        const avatar = document.createElement("img");
+        avatar.src = "assets/images/assistant.svg";
+        avatar.alt = "";
+        const copy = document.createElement("span");
+        copy.className = "academic-chat-list-copy";
+        const title = document.createElement("strong");
+        title.textContent = row.title || "Academic services chat";
+        const time = document.createElement("small");
+        const date = new Date(row.created_at);
+        time.textContent = Number.isNaN(date.getTime()) ? "Saved conversation" : date.toLocaleString("en-PH",{timeZone:"Asia/Manila",month:"short",day:"numeric",year:"numeric",hour:"numeric",minute:"2-digit"});
+        copy.append(title,time);
+        const arrow = document.createElement("span");
+        arrow.className = "academic-chat-list-arrow";
+        arrow.setAttribute("aria-hidden","true");
+        arrow.textContent = "›";
+        item.append(avatar,copy,arrow);
+        list.append(item);
+      }
+      selectHistoryRow(history.active() || "");
+    }
     async function refreshList() {
       const stamp = historyTurn;
       historyControls.count.textContent = "Loading…";
@@ -1208,13 +1247,7 @@ window.initializePortalDashboard = () => {
         throw error;
       }
       if (stamp !== historyTurn || !history.available()) return [];
-      list.replaceChildren(new Option(rows.length ? "Select a saved chat" : "No saved conversations",""));
-      for (const row of rows) {
-        const date = new Date(row.created_at);
-        const when = Number.isNaN(date.getTime()) ? "" : " · " + date.toLocaleString("en-PH",{timeZone:"Asia/Manila",month:"short",day:"numeric",year:"numeric",hour:"numeric",minute:"2-digit"});
-        list.add(new Option((row.title || "Academic services chat") + when,row.id));
-      }
-      list.value = history.active() || "";
+      renderHistoryRows(rows);
       historyControls.count.textContent = rows.length ? rows.length + (rows.length === 1 ? " saved chat" : " saved chats") : "No saved chats yet";
       return rows;
     }
@@ -1233,11 +1266,13 @@ window.initializePortalDashboard = () => {
       historyControls.autoRestorePending = false;
       if (!history.available()) {
         history.newChat(); clearAnswer(); transcript.replaceChildren(); input.value="";
-        list.value=""; status.textContent=""; setBusy(false); return;
+        selectHistoryRow(""); historyControls.options.open = false; status.textContent=""; setBusy(false); return;
       }
       action(async valid=>{
         history.newChat(); clearAnswer(); transcript.replaceChildren(); input.value="";
+        historyControls.options.open = false;
         await refreshList();
+        if (valid()) input.focus();
       });
     }
     find("new").addEventListener("click",startNewChat);
@@ -1251,17 +1286,25 @@ window.initializePortalDashboard = () => {
         clearAnswer(); transcript.replaceChildren(); await refreshList();
       });
     });
-    list.addEventListener("change",()=>{
-      const id = list.value;
+    list.addEventListener("click",event=>{
+      const item = event.target.closest("[data-conversation-id]");
+      if (!item || item.disabled || historyControls.uiBusy) return;
+      const id = item.dataset.conversationId;
       if (!id) return;
+      if (history.active() === id && transcript.childElementCount) {
+        historyControls.options.open = false;
+        return;
+      }
       action(async valid=>{
         let rows;
         try { rows = await history.open(id); }
-        catch (error) { if (valid()) list.value = history.active() || ""; throw error; }
+        catch (error) { if (valid()) selectHistoryRow(history.active() || ""); throw error; }
         if (!valid()) return;
         historyControls.autoRestorePending = false;
         clearAnswer(); transcript.replaceChildren();
         for (const row of rows) append(row.role,row.content);
+        selectHistoryRow(id);
+        historyControls.options.open = false;
       });
     });
     find("form").addEventListener("submit",event=>{
@@ -1282,7 +1325,7 @@ window.initializePortalDashboard = () => {
         const rows = await history.open(latest);
         if (stamp !== historyTurn || history.active() !== latest) return;
         historyControls.autoRestorePending = false;
-        list.value = latest;
+        selectHistoryRow(latest);
         historyControls.options.open = true;
         transcript.replaceChildren();
         for (const row of rows) append(row.role,row.content);
