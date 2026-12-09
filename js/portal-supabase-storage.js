@@ -189,6 +189,11 @@
     }
     if (!documentType || !String(purpose || "").trim()) throw new Error("Select a document and enter a purpose.");
     const a = detailsObject(details);
+    if(["Grade Slip","Registration Form","ID Printing"].includes(documentType)&&window.PortalAppointmentPolicy?.get().FIXED_CAPACITY){
+      const duplicate=await client().rpc("portal_duplicate_requirement",{p_document_type:documentType,p_details:a});
+      if(duplicate.error)throw new Error(duplicate.error.message);
+      if(duplicate.data===true)throw new Error("You already have this document request for the same academic year and semester. Check My Request or contact support for reissuance.");
+    }
     const hasDate = Boolean(a.appointmentDate);
     const appointment = hasDate ? {
       date: a.appointmentDate, start: a.appointmentStart, end: a.appointmentEnd,
@@ -356,7 +361,9 @@
       ["Pending Confirmation", "Scheduled", "Checked In"].includes(r.status) &&
       baseAppointments.toMinutes(r.start) < baseAppointments.toMinutes(end) &&
       baseAppointments.toMinutes(start) < baseAppointments.toMinutes(r.end)).length;
-    const cap=window.PortalAppointmentPolicy?.get().DEFAULT_CAPACITY ?? 1;
+    const policy=window.PortalAppointmentPolicy;
+    const cap=policy?.capacityFor(start) ?? 1;
+    if(policy?.get().FIXED_CAPACITY){const remaining=policy.remainingFor(date,start);if(remaining===null){void policy.loadAvailability(date);return {booked:0,capacity:cap,remaining:0,status:"Availability not configured"};}return {booked:cap-remaining,capacity:cap,remaining,status:remaining===0?"Fully Booked":"Available (subject to confirmation)"};}
     return { booked, capacity: cap, remaining: Math.max(0, cap - booked),
       status: booked>=cap ? "Fully Booked" : "Available (subject to confirmation)" };
   }

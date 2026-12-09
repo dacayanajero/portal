@@ -89,7 +89,7 @@ const createPortalNlp = function makeNlp(){
     if(typeof window!=="undefined"&&window.PortalAppointmentPolicy&&!window.PortalAppointmentPolicy.isReady())return "I cannot verify the current appointment policy right now. Please refresh or contact the office.";
     const names=["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"];
     const dayText=p.OPERATING_DAYS.join(",")==="1,2,3,4,5"?"Monday to Friday":p.OPERATING_DAYS.map(d=>names[d-1]).join(", ");
-    const hours="Portal appointments are available "+dayText+", "+clock(start)+"–"+clock(end)+" (Philippine time)"+(lunchStart<lunchEnd?", excluding the "+clock(lunchStart)+"–"+clock(lunchEnd)+" lunch break":"")+". Each appointment lasts "+(duration===60?"one hour":duration+" minutes")+"; the latest start is "+clock(latest)+".";
+    const hours="Portal appointments are available "+dayText+", "+clock(start)+"–"+clock(end)+" (Philippine time)"+(lunchStart<lunchEnd?", excluding the "+clock(lunchStart)+"–"+clock(lunchEnd)+" lunch break":"")+". Each appointment lasts "+(duration===60?"one hour":duration+" minutes")+"; the latest start is "+clock(latest)+"."+(p.FIXED_CAPACITY?" There are 150 appointment places per open day shared across services, with 19 per hour except 11 AM and 4 PM (18 each). Choose a fixed hour start.":"");
     const raw=String(question), days=[], issues=[];
     for(const match of raw.matchAll(datePattern)){
       const y=Number(match[1]),m=Number(match[2]),d=Number(match[3]),date=new Date(Date.UTC(y,m-1,d));
@@ -115,6 +115,7 @@ const createPortalNlp = function makeNlp(){
       const v=t.value,finish=v+duration;
       if(v<start||v>=end||v>latest||finish>end)issues.push(clock(v)+" is outside the permitted appointment start times.");
       else if(lunchStart<lunchEnd&&v<lunchEnd&&finish>lunchStart)issues.push("A "+clock(v)+" appointment would overlap the lunch break, so that time is unavailable.");
+      else if(p.FIXED_CAPACITY&&v%60!==0)issues.push("Choose an exact hour start; "+clock(v)+" is not a fixed booking slot.");
       else if(/\b(?:after|past|later than)\s*$/.test(raw.slice(0,t.index).toLowerCase())&&v>=latest)issues.push("Appointments cannot start after "+clock(latest)+".");
       else issues.push(clock(v)+" is within the permitted appointment start times, subject to actual availability.");
     }
@@ -132,6 +133,7 @@ const createPortalNlp = function makeNlp(){
     const hits=services.filter(s=>any(q,s.aliases));
     const service=hits.length===1?hits[0]:null;
     const kind=questionKind(q);
+    if(/\b(?:duplicate|same document|same requirement|request again|book again|another copy|second request|already booked|already requested)\b/.test(q))return requests("duplicate_request","For Grade Slip, Registration Form and ID Printing, you may not submit the same document for the same academic year and requested semester while a request exists or after it has been released. Check My Request or contact support for legitimate reissuance. Cancelled or rejected requests may be submitted again.",service);
     if(any(q,["support ticket","contact support","report a problem","ticket status","complaint","technical problem","help desk","kausapin staff"]))return help("support","Open Help → Contact Support to create an inquiry, or My Support Tickets to view and reply to your existing tickets.");
     if(any(q,["forgot password","reset password","change password","login problem","password","forgot my password"]))return result("account","settings","Open Settings","Use Settings to manage your password while signed in. If you cannot sign in, choose Forgot Password on the login page and follow the email link.");
     if(any(q,["edit profile","update profile","my profile","change name","change my name","student number"]))return result("profile","profile","Open My Profile","Open My Profile to view or edit the fields available to your account. Official university records must be corrected through the appropriate office.");
