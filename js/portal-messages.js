@@ -19,7 +19,7 @@
   general:"Something went wrong. Please try again or contact portal support."
  };
  const rules=[
-  [/^You already have this document request for the same academic year and semester\b/i,"You already requested this document for the same academic year and semester. Check My Request or contact support if you need another copy."],
+  [/^You already have this document request for the same academic year and semester\b/i,"You already requested this document. Check My Request or contact support if you need another copy."],
   [/^(?:that (?:appointment )?time slot is (?:already )?full|slot is full|date is fully booked)\b/i,"This appointment time is fully booked. Please choose another available time or date."],
   [/^(?:choose a fixed one-hour appointment slot|choose a time within office hours|choose an eligible one-hour slot|appointment must be within office hours)\b/i,"Choose an available one-hour appointment time during office hours."],
   [/^(?:choose a future appointment time|choose a future appointment date|choose a future time)\b/i,"Please choose a future appointment date and time."],
