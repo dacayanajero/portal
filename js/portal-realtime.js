@@ -15,7 +15,7 @@
     const element = document.createElement("div");
     element.setAttribute("role", "status");
     element.setAttribute("aria-live", "polite");
-    element.textContent = title;
+    element.textContent = window.PortalMessages?.noticeText(title) ?? title;
     Object.assign(element.style, {position:"fixed", bottom:"24px", right:"24px",
       maxWidth:"min(340px, calc(100vw - 48px))", padding:"14px 18px",
       background:"#0c3084", color:"#fff", borderRadius:"10px", zIndex:"10000",

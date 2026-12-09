@@ -396,7 +396,7 @@ window.initializePortalLogin = () => {
         status.textContent = "If an account uses this email address, check your inbox or spam folder for a reset link.";
       }
     } catch (error) {
-      if (input.value === email) status.textContent = error.message || "Please try again later.";
+      if (input.value === email) status.textContent = (window.PortalMessages?.explain(error,"account") ?? "We couldn't complete this action. Please try again or contact support.");
     } finally {
       input.readOnly = false;
       button.disabled = false;
@@ -478,7 +478,7 @@ window.initializePortalLogin = () => {
         ? "Password must contain at least one uppercase letter, one lowercase letter, one number, and one special character."
         : /email rate limit exceeded|over_email_send_rate_limit/i.test(message)
         ? "Confirmation emails are temporarily unavailable. Please try again later or contact support. Do not repeatedly submit the form."
-        : message;
+        : (window.PortalMessages?.explain(error,"signup") ?? "We couldn't complete this action. Please try again or contact support.");
     } finally {
       registrationPending = false;
       submitButton.disabled = false;

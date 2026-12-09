@@ -487,7 +487,7 @@ window.initializeGradeSlip = () => {
       submitButton.disabled = false;
       confirmation.close("error");
       window.PortalAppointmentPolicy?.invalidateAvailability?.();
-      errorMessage.textContent = "Your request could not be saved: " + error.message;
+      errorMessage.textContent = (window.PortalMessages?.explain(error,"request") ?? "We couldn't complete this action. Please try again or contact support.");
       errorMessage.hidden = false;
       return;
     }

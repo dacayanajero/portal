@@ -615,7 +615,7 @@ window.initializeStaffAppointments = () => {
       setFeedback(`${result.appointment.id} updated to ${result.appointment.status}.`);
       document.dispatchEvent(new CustomEvent("portal:appointmentchanged", { detail: result.appointment }));
     } catch (error) {
-      actionStatus.textContent = error.message;
+      actionStatus.textContent = (window.PortalMessages?.explain(error,"appointment") ?? "We couldn't complete this action. Please try again or contact support.");
       actionStatus.classList.add("is-error");
     } finally {
       actionSubmit.disabled = false;

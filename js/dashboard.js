@@ -380,7 +380,7 @@ window.initializePortalDashboard = () => {
     window.clearTimeout(profileSaveTimer); profileSaveTimer = undefined;
     try { await accounts.clearSession(); }
     catch (error) {
-      window.alert(`Sign-out failed: ${error.message}`);
+      window.alert((window.PortalMessages?.explain(error,"signout") ?? "We couldn't complete this action. Please try again or contact support."));
       return;
     }
     activeAccount = null;
@@ -976,7 +976,7 @@ window.initializePortalDashboard = () => {
       if (request) requestDialog.close();
     } catch (error) {
       setRequestFeedback(error.message, true);
-      window.alert("Request was not saved: " + error.message);
+      window.alert((window.PortalMessages?.explain(error,"request") ?? "We couldn't complete this action. Please try again or contact support."));
     } finally {
       if (button) button.disabled = false;
     }
@@ -1517,7 +1517,7 @@ window.initializePortalDashboard = () => {
                     chatbotDialog.close();
                     if (typeof renderRequests === 'function') renderRequests();
                   } catch (e) {
-                    document.getElementById('chatbot-answer').textContent = `Error: ${e.message}`;
+                    document.getElementById('chatbot-answer').textContent = (window.PortalMessages?.explain(e,"assistant") ?? "We couldn't complete this action. Please try again or contact support.");
                     confirmBtn.disabled = false;
                   }
                 }

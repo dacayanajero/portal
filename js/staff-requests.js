@@ -580,7 +580,7 @@ window.initializeStaffRequests = () => {
       }
       setFeedback(`${request.id} moved to ${request.status}.`);
     } catch (error) {
-      actionStatus.textContent = error.message;
+      actionStatus.textContent = (window.PortalMessages?.explain(error,"request") ?? "We couldn't complete this action. Please try again or contact support.");
       actionStatus.classList.add("is-error");
     } finally {
       actionSubmit.disabled = false;
