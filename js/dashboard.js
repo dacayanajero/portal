@@ -816,12 +816,12 @@ window.initializePortalDashboard = () => {
     const label = document.createElement("strong");
     label.textContent = "Reminder: ";
     const confirmation = document.createElement("strong");
-    confirmation.textContent = "pickup confirmation";
+    confirmation.textContent = "a screenshot of your pickup confirmation";
     const schoolId = document.createElement("strong");
     schoolId.textContent = "school ID";
-    note.append(label, document.createTextNode("Please bring your "), confirmation,
-      document.createTextNode(" and "), schoolId,
-      document.createTextNode(" when claiming your document. Only visit for pickup once your request is ready and you have a confirmed schedule."));
+    note.append(label, document.createTextNode("Please present "), confirmation,
+      document.createTextNode(" and your "), schoolId,
+      document.createTextNode(" when claiming your document. No printed receipt is required. Only visit for pickup once your request is ready and you have a confirmed schedule."));
     return note;
   }
 

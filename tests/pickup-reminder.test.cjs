@@ -27,7 +27,8 @@ for(const status of Object.values(STATUS)){
    const notes=card.children.filter(child=>child.className==="student-pickup-reminder");
    assert.equal(notes.length,Number(expected));
    if(expected){
-    assert.match(notes[0].textContent,/pickup confirmation and school ID/);
+    assert.match(notes[0].textContent,/a screenshot of your pickup confirmation and your school ID/);
+    assert.match(notes[0].textContent,/No printed receipt is required/);
     assert.match(notes[0].textContent,/once your request is ready/);
    }
   }
