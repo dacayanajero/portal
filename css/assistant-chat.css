@@ -167,3 +167,7 @@ html[data-theme="dark"] .student-assistant-launcher { background: var(--theme-su
 /* The introduction is not a saved message and must not crowd the scrollable chat. */
 #assistant-dialog .academic-chat-welcome { flex: 0 1 auto; max-height: 42%; overflow-y: auto; }
 #assistant-dialog .academic-chat-welcome[hidden] { display: none; }
+
+/* Count remains visible even when the history details are collapsed. */
+#assistant-dialog .academic-chat-count { margin-left: 5px; font-weight: 500; color: var(--chat-muted); }
+#assistant-dialog .academic-chat-history select { max-width: 100%; text-overflow: ellipsis; }

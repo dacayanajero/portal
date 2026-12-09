@@ -1112,6 +1112,8 @@ window.initializePortalDashboard = () => {
     historyTurn++;
     if (!historyControls) return;
     historyControls.list.replaceChildren(new Option("Select a saved chat",""));
+    historyControls.count.textContent = "Saved chats have not been loaded yet.";
+    historyControls.autoRestorePending = true;
     historyControls.transcript.replaceChildren();
     historyControls.welcome.hidden = true;
     historyControls.status.textContent = "";
@@ -1126,7 +1128,7 @@ window.initializePortalDashboard = () => {
     panel.className = "academic-chat";
     panel.innerHTML = `
       <details class="academic-chat-options" data-chat-options>
-      <summary>Chat history &amp; controls</summary>
+      <summary>Chat history &amp; controls <span class="academic-chat-count" data-chat-count aria-live="polite"></span></summary>
       <div class="academic-chat-toolbar">
         <button type="button" class="chat-tool chat-new" data-chat-new><span aria-hidden="true">＋</span> New chat</button>
         <button type="button" class="chat-tool" data-chat-refresh>Refresh</button>
@@ -1159,7 +1161,7 @@ window.initializePortalDashboard = () => {
         list.disabled = !available;
       }
     };
-    historyControls = {list,transcript,status,input,setBusy,options:find("options"),welcome:find("welcome")};
+    historyControls = {list,transcript,status,input,setBusy,options:find("options"),welcome:find("welcome"),count:find("count"),autoRestorePending:true};
     function append(role,content) {
       const isUser = role === "user";
       const row = document.createElement("div");
@@ -1190,11 +1192,26 @@ window.initializePortalDashboard = () => {
     }
     async function refreshList() {
       const stamp = historyTurn;
-      const rows = await history.list();
-      if (stamp !== historyTurn || !history.available()) return;
-      list.replaceChildren(new Option("Select a saved chat",""));
-      for (const row of rows) list.add(new Option(row.title,row.id));
+      historyControls.count.textContent = "Loading…";
+      let rows;
+      try { rows = await history.list(); }
+      catch (error) {
+        if (stamp === historyTurn) {
+          historyControls.count.textContent = "Could not load";
+          historyControls.options.open = true;
+        }
+        throw error;
+      }
+      if (stamp !== historyTurn || !history.available()) return [];
+      list.replaceChildren(new Option(rows.length ? "Select a saved chat" : "No saved conversations",""));
+      for (const row of rows) {
+        const date = new Date(row.created_at);
+        const when = Number.isNaN(date.getTime()) ? "" : " · " + date.toLocaleString("en-PH",{timeZone:"Asia/Manila",month:"short",day:"numeric",year:"numeric",hour:"numeric",minute:"2-digit"});
+        list.add(new Option((row.title || "Academic services chat") + when,row.id));
+      }
       list.value = history.active() || "";
+      historyControls.count.textContent = rows.length ? rows.length + (rows.length === 1 ? " saved chat" : " saved chats") : "No saved chats yet";
+      return rows;
     }
     async function action(fn) {
       if (!history.available() || history.busy()) return;
@@ -1205,9 +1222,10 @@ window.initializePortalDashboard = () => {
       catch (error) { if (valid()) status.textContent = error.message; }
       finally { if (valid()) setBusy(false); }
     }
-    find("refresh").addEventListener("click",()=>action(async valid=>{await refreshList();}));
+    find("refresh").addEventListener("click",()=>action(async valid=>{await historyControls.sync({restoreLatest:true});}));
     find("new").addEventListener("click",()=>{
-      if (history.busy()) return;
+      if (history.busy() || historyControls.uiBusy) return;
+      historyControls.autoRestorePending = false;
       if (!history.available()) {
         history.newChat(); clearAnswer(); transcript.replaceChildren(); input.value="";
         list.value=""; status.textContent=""; return;
@@ -1222,6 +1240,7 @@ window.initializePortalDashboard = () => {
       if (!id || !window.confirm("Permanently delete this conversation and its messages?")) return;
       action(async valid=>{
         await history.remove(id); if (!valid()) return;
+        historyControls.autoRestorePending = false;
         clearAnswer(); transcript.replaceChildren(); await refreshList();
       });
     });
@@ -1229,8 +1248,11 @@ window.initializePortalDashboard = () => {
       const id = list.value;
       if (!id) return;
       action(async valid=>{
-        const rows = await history.open(id);
+        let rows;
+        try { rows = await history.open(id); }
+        catch (error) { if (valid()) list.value = history.active() || ""; throw error; }
         if (!valid()) return;
+        historyControls.autoRestorePending = false;
         clearAnswer(); transcript.replaceChildren();
         for (const row of rows) append(row.role,row.content);
       });
@@ -1242,10 +1264,27 @@ window.initializePortalDashboard = () => {
       input.value = ""; askAssistant(query);
     });
     historyControls.refresh = refreshList;
-    historyControls.sync = async () => {
+    historyControls.sync = async ({restoreLatest=false}={}) => {
       const stamp = historyTurn, id = history.active();
-      await refreshList();
-      if (stamp !== historyTurn || !id || history.active() !== id) return;
+      const saved = await refreshList();
+      if (stamp !== historyTurn || !history.available()) return;
+      // Restore only on an initial ordinary open; preserve a deliberate new chat,
+      // a welcome, and unsaved/private turns already visible in the thread.
+      if (restoreLatest && historyControls.autoRestorePending && !id && saved?.length && !transcript.childElementCount && historyControls.welcome.hidden) {
+        const latest = saved[0].id;
+        const rows = await history.open(latest);
+        if (stamp !== historyTurn || history.active() !== latest) return;
+        historyControls.autoRestorePending = false;
+        list.value = latest;
+        historyControls.options.open = true;
+        transcript.replaceChildren();
+        for (const row of rows) append(row.role,row.content);
+        return;
+      }
+      if (!id || history.active() !== id) return;
+      // Do not replace live transcript on reopening/refresh: it can contain
+      // intentionally unsaved private turns. Reload only an empty thread.
+      if (restoreLatest && transcript.childElementCount) return;
       const rows = await history.messages(id);
       if (stamp !== historyTurn) return;
       transcript.replaceChildren();
@@ -1274,6 +1313,7 @@ window.initializePortalDashboard = () => {
       return false;
     }
     if (historyControls?.welcome) historyControls.welcome.hidden = true;
+    if (historyControls) historyControls.autoRestorePending = false;
     const turn = ++assistantTurn;
     const owner = activeAccount.accountNumber;
     const questionText = document.querySelector("#assistant-question-text");
@@ -1313,7 +1353,7 @@ window.initializePortalDashboard = () => {
         historyControls?.append?.("assistant",result.answer);
         if (useHistory) {
           historyControls.status.textContent = result.historyWarning || "";
-          try { if (result.historyWarning) await historyControls.refresh(); else await historyControls.sync(); } catch { if (turn === assistantTurn) historyControls.status.textContent = "Could not refresh saved conversations."; }
+          try { await historyControls.refresh(); } catch { if (turn === assistantTurn) historyControls.status.textContent = "Could not refresh saved conversations."; }
         }
       }
     }).catch(() => {
@@ -1347,7 +1387,7 @@ window.initializePortalDashboard = () => {
   async function openSharedAssistant(showHistory = false, showWelcome = false) {
     if (activeAccount?.role !== "student" || !accounts.isSessionValid(activeAccount)) return;
     if (!assistantDialog.open) assistantDialog.show();
-    if (historyControls) historyControls.options.open = showHistory;
+    if (historyControls) historyControls.options.open = !showWelcome || showHistory;
     if (showWelcome) showAssistantWelcome();
     else if (showHistory && historyControls?.welcome) historyControls.welcome.hidden = true;
     if (!historyControls) {
@@ -1355,11 +1395,11 @@ window.initializePortalDashboard = () => {
       document.querySelector("#assistant-answer").textContent = "Saved chat history is unavailable. You can still ask a question from the dashboard.";
       return;
     }
-    if (!history.available()) { if (showHistory) historyControls.status.textContent = "Saved chat history is unavailable."; return; }
+    if (!history.available()) { historyControls.status.textContent = "Saved chat history is unavailable. Please sign in again if needed."; return; }
     if (history.busy() || historyControls.uiBusy) return;
     const stamp = historyTurn;
     historyControls.setBusy(true);
-    try { await historyControls.sync(); } catch (error) { if (stamp === historyTurn) historyControls.status.textContent = error.message; }
+    try { await historyControls.sync({restoreLatest:!showWelcome}); } catch (error) { if (stamp === historyTurn) historyControls.status.textContent = error.message; }
     finally { if (stamp === historyTurn) historyControls.setBusy(false); }
   }
   sharedLauncher?.addEventListener("click",()=>{
