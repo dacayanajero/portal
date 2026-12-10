@@ -16,12 +16,13 @@ test("Services sidebar item matches the ZIP's direct page link", () => {
   assert.match(dashboard, /servicePages\.has\(page\)/);
 });
 
-test("All five service actions remain on the existing services page", () => {
+test("The four available service actions appear on the services page", () => {
   const services = read("pages/services.html");
   for (const page of ["grade-slip", "registration-form", "id-printing"]) {
     assert.ok(services.includes('data-page="' + page + '"'), page);
   }
-  for (const name of ["Transcript of Records", "Certificate of Enrollment"]) {
+  for (const name of ["Transcript of Records"]) {
     assert.ok(services.includes('data-request="' + name + '"'), name);
   }
+  assert.doesNotMatch(services, /Certificate of Enrollment|Request COE/);
 });
