@@ -32,6 +32,7 @@ window.initializePortalDashboard = () => {
   const accounts = window.PortalAccounts;
   const requestService = window.PortalRequestService;
   const profileInputs = [...profileForm.querySelectorAll("[data-profile-editable]")];
+  const editableProfileNames = new Set(["phoneNumber", "studentNumber"]);
   const routes = Object.fromEntries(Object.entries(window.PortalRoutes).map(([page, route]) => [page, route.hash]));
   const completionPages = new Set(Object.keys(routes).filter((page) => page.endsWith("-complete")));
   let selectedDocument = "";
@@ -83,6 +84,9 @@ window.initializePortalDashboard = () => {
   }
 
   function syncProfileDetails() {
+    document.querySelectorAll("[data-profile-student-number]").forEach((element) => {
+      element.textContent = profileForm.elements.studentNumber.value.trim();
+    });
     const fullName = profileForm.elements.fullName.value.trim();
     document.querySelectorAll("[data-profile-name]").forEach((element) => {
       element.textContent = fullName;
@@ -133,7 +137,7 @@ window.initializePortalDashboard = () => {
       if (!saved || !Number.isFinite(saved.updatedAt) || saved.updatedAt <= 0) return;
       if (!profileInputs.every((input) => {
         const value = saved.profile?.[input.name];
-        return value === undefined ? !input.required : typeof value === "string" && (input.maxLength === undefined || input.maxLength < 0 || value.length <= input.maxLength);
+        return value === undefined ? !input.required || input.name === "studentNumber" : typeof value === "string" && (input.maxLength === undefined || input.maxLength < 0 || value.length <= input.maxLength);
       })) return;
       const defaults = profileInputs.map((input) => input.value);
       profileInputs.forEach((input) => {
@@ -157,8 +161,9 @@ window.initializePortalDashboard = () => {
   function setProfileEditing(editing) {
     profileEditing = editing;
     profileInputs.forEach((input) => {
-      if (input.tagName === "SELECT") input.disabled = !editing;
-      else input.readOnly = !editing;
+      const editable = editing && editableProfileNames.has(input.name);
+      if (input.tagName === "SELECT") input.disabled = !editable;
+      else input.readOnly = !editable;
     });
     profileEditButton.setAttribute("aria-pressed", String(editing));
     const label = editing ? "Finish editing profile information" : "Edit profile information";
@@ -183,7 +188,7 @@ window.initializePortalDashboard = () => {
       finishProfileEditing();
     } else {
       setProfileEditing(true);
-      profileInputs[0].focus();
+      profileInputs.find((input) => editableProfileNames.has(input.name))?.focus();
     }
   });
 
@@ -1406,7 +1411,7 @@ window.initializePortalDashboard = () => {
       const previousError = profileStatus.classList.contains("is-error");
       const previous = profileInputs.map((input) => input.value);
       profileInputs.forEach((input) => {
-        if (typeof values[input.name] === "string") input.value = values[input.name];
+        if (editableProfileNames.has(input.name) && typeof values[input.name] === "string") input.value = values[input.name];
       });
       if (saveProfile()) return { valid: true, ...profileSnapshot() };
       const invalidField = profileInputs.find((input) => input.getAttribute("aria-invalid") === "true")?.name;
