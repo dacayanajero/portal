@@ -4,7 +4,7 @@ window.initializePortalSettings = () => {
   const profile = window.PortalProfile;
   const accounts = window.PortalAccounts;
   const accountForm = document.querySelector("#settings-account-form");
-  const accountInputs = [...accountForm.querySelectorAll("input:not([name='studentNumber']), textarea")];
+  const accountInputs = [...accountForm.querySelectorAll("input[name='phoneNumber'], input[name='studentNumber']")];
   const programField = document.querySelector("#settings-program");
   const editButton = document.querySelector("#settings-edit-button");
   const editLabel = document.querySelector("#settings-edit-label");
